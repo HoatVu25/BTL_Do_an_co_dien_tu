@@ -217,6 +217,12 @@ module front_cover() {
     translate([as_x, as_body_y - as_body_l/2 - t_as/2, -5.0])
         cube([as_body_w + 2*t_as, t_as, 10.0], center=true);
 
+    // 2 Trụ vít M3 tự taro hai bên sườn AS608 (tâm cách nhau 32mm, cao 18mm) để bắt thanh nẹp ép chặt AS608
+    for (ix = [-1, 1]) {
+        translate([as_x + ix*16.0, as_body_y, -18.0])
+            standoff(18.0, r_outer=3.8, r_inner=1.4);
+    }
+
     // Gờ định vị 3 cạnh cho RFID RC522 (chừa hở cạnh dưới cho 8 chân SPI đi xuống PCB)
     t_rc = 1.8;
     translate([rc_x - rc_cut_w/2 - t_rc/2, rc_y, -1.5])
@@ -225,6 +231,28 @@ module front_cover() {
         cube([t_rc, rc_cut_h, 3.0], center=true);
     translate([rc_x, rc_y + rc_cut_h/2 + t_rc/2, -1.5])
         cube([rc_cut_w + 2*t_rc, t_rc, 3.0], center=true);
+}
+
+// ============================================================================
+// CHI TIẾT 3: THANH NẸP ÉP CHẶT CẢM BIẾN VÂN TAY AS608 (KHÔNG CẦN KEO)
+// ============================================================================
+module as608_clamp_bracket() {
+    // Thanh nẹp rộng 42mm x 14mm x dày 4mm, 2 lỗ vít M3 cách tâm 32mm
+    // Có gờ ép bậc 3mm ở giữa tỳ lên lưng thân AS608 (dày 21mm, trụ cao 18mm)
+    difference() {
+        union() {
+            cube([42.0, 14.0, 4.0], center=true);
+            // 2 tai kê xuống tỳ lên đỉnh trụ vít cao 18mm
+            for (ix = [-1, 1]) {
+                translate([ix*16.0, 0, 1.5])
+                    cylinder(r=5.0, h=3.0, center=true);
+            }
+        }
+        for (ix = [-1, 1]) {
+            translate([ix*16.0, 0, 0])
+                cylinder(r=1.7, h=12.0, center=true);
+        }
+    }
 }
 
 // ============================================================================
