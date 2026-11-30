@@ -1,6 +1,7 @@
 #include "web_server.h"
 #include "app_state.h"
 #include "board_pins.h"
+#include "cloud_firebase.h"
 #include "as608.h"
 #include "dfplayer.h"
 
@@ -27,8 +28,10 @@ extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[]   asm("_binary_index_html_end");
 extern const char style_css_start[]  asm("_binary_style_css_start");
 extern const char style_css_end[]    asm("_binary_style_css_end");
-extern const char app_js_start[]     asm("_binary_app_js_start");
-extern const char app_js_end[]       asm("_binary_app_js_end");
+extern const char app_js_start[]           asm("_binary_app_js_start");
+extern const char app_js_end[]             asm("_binary_app_js_end");
+extern const char firebase_cfg_js_start[]  asm("_binary_firebase_config_js_start");
+extern const char firebase_cfg_js_end[]    asm("_binary_firebase_config_js_end");
 
 static httpd_handle_t s_server = NULL;
 static EventGroupHandle_t s_wifi_events = NULL;
@@ -122,6 +125,7 @@ static cJSON *build_full_state_json(void)
     cJSON_AddBoolToObject(cfg, "audioEnabled", g_state.config.audio_enabled);
     cJSON_AddNumberToObject(cfg, "audioVolume", g_state.config.audio_volume);
     cJSON_AddStringToObject(cfg, "wifiSsid", g_state.config.wifi_ssid);
+    cJSON_AddStringToObject(cfg, "firebaseUrl", g_state.config.firebase_url);
 
     cJSON *hw = cJSON_AddObjectToObject(root, "hw");
     cJSON_AddBoolToObject(hw, "lcd", g_state.hw.lcd);
@@ -173,11 +177,13 @@ static cJSON *build_full_state_json(void)
 
 void web_broadcast_full_state(void)
 {
+    cloud_firebase_mark_dirty();
     ws_broadcast_cjson(build_full_state_json());
 }
 
 void web_broadcast_lcd(const char *line1, const char *line2)
 {
+    cloud_firebase_mark_dirty();
     cJSON *root = cJSON_CreateObject();
     if (!root) return;
     cJSON_AddStringToObject(root, "type", "LCD_UPDATE");
@@ -189,6 +195,7 @@ void web_broadcast_lcd(const char *line1, const char *line2)
 void web_broadcast_access_event(const char *method, const char *user, bool valid,
                                 const char *lcd1, const char *lcd2, const char *time_str)
 {
+    cloud_firebase_enqueue_log(time_str, method, user, valid);
     cJSON *root = cJSON_CreateObject();
     if (!root) return;
     cJSON_AddStringToObject(root, "type", "ACCESS_EVENT");
@@ -203,6 +210,7 @@ void web_broadcast_access_event(const char *method, const char *user, bool valid
 
 void web_broadcast_rfid_learned(const char *uid)
 {
+    cloud_firebase_set_rfid_learned(uid);
     cJSON *root = cJSON_CreateObject();
     if (!root) return;
     cJSON_AddStringToObject(root, "type", "RFID_SCANNED_LEARN");
@@ -212,6 +220,7 @@ void web_broadcast_rfid_learned(const char *uid)
 
 void web_broadcast_fp_enroll_status(const char *message, bool done, bool ok)
 {
+    cloud_firebase_set_enroll_status(message, done, ok);
     cJSON *root = cJSON_CreateObject();
     if (!root) return;
     cJSON_AddStringToObject(root, "type", "FP_ENROLL_STATUS");
@@ -221,8 +230,8 @@ void web_broadcast_fp_enroll_status(const char *message, bool done, bool ok)
     ws_broadcast_cjson(root);
 }
 
-/* ===================== WebSocket Command Handler ===================== */
-static void handle_ws_command(const char *payload)
+/* ===================== Unified Command Handler (Local WS + Firebase) ===================== */
+void web_handle_command_json(const char *payload)
 {
     cJSON *doc = cJSON_Parse(payload);
     if (!doc) return;
@@ -390,11 +399,28 @@ static void handle_ws_command(const char *payload)
             g_state.wifi_reconnect_pending = true;
             xSemaphoreGiveRecursive(g_state.mutex);
         }
+    } else if (strcmp(action, "SAVE_FIREBASE") == 0) {
+        const cJSON *url_j  = cJSON_GetObjectItem(doc, "firebaseUrl");
+        const cJSON *auth_j = cJSON_GetObjectItem(doc, "firebaseAuth");
+        if (cJSON_IsString(url_j)) {
+            xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+            strncpy(g_state.config.firebase_url, url_j->valuestring, sizeof(g_state.config.firebase_url) - 1);
+            g_state.config.firebase_url[sizeof(g_state.config.firebase_url) - 1] = '\0';
+            if (cJSON_IsString(auth_j)) {
+                strncpy(g_state.config.firebase_auth, auth_j->valuestring, sizeof(g_state.config.firebase_auth) - 1);
+                g_state.config.firebase_auth[sizeof(g_state.config.firebase_auth) - 1] = '\0';
+            }
+            storage_save_config();
+            xSemaphoreGiveRecursive(g_state.mutex);
+            cloud_firebase_mark_dirty();
+            web_broadcast_full_state();
+        }
     } else if (strcmp(action, "CLEAR_LOGS") == 0) {
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         g_state.log_count = 0;
         storage_save_logs();
         xSemaphoreGiveRecursive(g_state.mutex);
+        cloud_firebase_request_clear_logs();
         web_broadcast_full_state();
     }
 
@@ -420,6 +446,12 @@ static esp_err_t appjs_get_handler(httpd_req_t *req)
     return httpd_resp_send(req, app_js_start, (ssize_t)(app_js_end - app_js_start - 1));
 }
 
+static esp_err_t fbcfg_get_handler(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "application/javascript; charset=utf-8");
+    return httpd_resp_send(req, firebase_cfg_js_start, (ssize_t)(firebase_cfg_js_end - firebase_cfg_js_start - 1));
+}
+
 static esp_err_t ws_handler(httpd_req_t *req)
 {
     if (req->method == HTTP_GET) {
@@ -443,7 +475,7 @@ static esp_err_t ws_handler(httpd_req_t *req)
     ws_pkt.payload = (uint8_t *)buf;
     ret = httpd_ws_recv_frame(req, &ws_pkt, ws_pkt.len);
     if (ret == ESP_OK && ws_pkt.type == HTTPD_WS_TYPE_TEXT) {
-        handle_ws_command(buf);
+        web_handle_command_json(buf);
     }
     free(buf);
     return ret;
@@ -462,16 +494,18 @@ static void start_http_server(void)
         return;
     }
 
-    const httpd_uri_t uri_index = { .uri = "/",          .method = HTTP_GET, .handler = index_get_handler };
-    const httpd_uri_t uri_html  = { .uri = "/index.html",.method = HTTP_GET, .handler = index_get_handler };
-    const httpd_uri_t uri_css   = { .uri = "/style.css", .method = HTTP_GET, .handler = style_get_handler };
-    const httpd_uri_t uri_js    = { .uri = "/app.js",    .method = HTTP_GET, .handler = appjs_get_handler };
-    const httpd_uri_t uri_ws    = { .uri = "/ws",        .method = HTTP_GET, .handler = ws_handler, .is_websocket = true };
+    const httpd_uri_t uri_index = { .uri = "/",                   .method = HTTP_GET, .handler = index_get_handler };
+    const httpd_uri_t uri_html  = { .uri = "/index.html",         .method = HTTP_GET, .handler = index_get_handler };
+    const httpd_uri_t uri_css   = { .uri = "/style.css",          .method = HTTP_GET, .handler = style_get_handler };
+    const httpd_uri_t uri_js    = { .uri = "/app.js",             .method = HTTP_GET, .handler = appjs_get_handler };
+    const httpd_uri_t uri_fbcfg = { .uri = "/firebase-config.js", .method = HTTP_GET, .handler = fbcfg_get_handler };
+    const httpd_uri_t uri_ws    = { .uri = "/ws",                 .method = HTTP_GET, .handler = ws_handler, .is_websocket = true };
 
     httpd_register_uri_handler(s_server, &uri_index);
     httpd_register_uri_handler(s_server, &uri_html);
     httpd_register_uri_handler(s_server, &uri_css);
     httpd_register_uri_handler(s_server, &uri_js);
+    httpd_register_uri_handler(s_server, &uri_fbcfg);
     httpd_register_uri_handler(s_server, &uri_ws);
 
     ESP_LOGI(TAG, "HTTP + WebSocket server started on port %d", config.server_port);
@@ -495,6 +529,9 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
     if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
         esp_wifi_connect();
     } else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        g_state.sta_connected = false;
+        xSemaphoreGiveRecursive(g_state.mutex);
         if (s_sta_retry_count < MAX_STA_RETRIES) {
             s_sta_retry_count++;
             esp_wifi_connect();
@@ -507,9 +544,11 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         snprintf(g_state.ip_str, sizeof(g_state.ip_str), IPSTR, IP2STR(&ev->ip_info.ip));
         strncpy(g_state.wifi_mode_str, "Wi-Fi STA", sizeof(g_state.wifi_mode_str) - 1);
+        g_state.sta_connected = true;
         xSemaphoreGiveRecursive(g_state.mutex);
         ESP_LOGI(TAG, "Wi-Fi STA connected, IP: %s", g_state.ip_str);
         start_sntp_once();
+        cloud_firebase_mark_dirty();
         xEventGroupSetBits(s_wifi_events, WIFI_CONNECTED_BIT);
     }
 }
@@ -533,6 +572,7 @@ static void start_softap_fallback(void)
     xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
     strncpy(g_state.ip_str, "192.168.4.1", sizeof(g_state.ip_str) - 1);
     strncpy(g_state.wifi_mode_str, "SoftAP", sizeof(g_state.wifi_mode_str) - 1);
+    g_state.sta_connected = false;
     xSemaphoreGiveRecursive(g_state.mutex);
 
     ESP_LOGI(TAG, "SoftAP started: SSID=%s PASS=%s IP=192.168.4.1", DEFAULT_AP_SSID, DEFAULT_AP_PASS);

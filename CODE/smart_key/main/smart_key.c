@@ -11,6 +11,7 @@
 #include "app_state.h"
 #include "as608.h"
 #include "board_pins.h"
+#include "cloud_firebase.h"
 #include "dfplayer.h"
 #include "keypad4x4.h"
 #include "lcd1602.h"
@@ -484,6 +485,7 @@ void app_main(void)
     }
 
     wifi_and_webserver_start();
+    cloud_firebase_start();
 
     smart_door_update_lcd(g_state.wifi_mode_str, g_state.ip_str);
     smart_door_play_audio(TRACK_SYSTEM_READY);

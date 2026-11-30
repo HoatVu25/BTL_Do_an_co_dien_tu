@@ -20,12 +20,14 @@ typedef struct {
     int  security_mode;         /* 1..4 */
     int  dual_timeout_sec;      /* 5..60 */
     char pin_code[12];          /* 4..8 digits */
-    int  unlock_duration_sec;   /* 1..30 */
+    int  unlock_duration_sec;   /* 1..10 (LY-03 safety limit) */
     int  max_wrong_attempts;    /* 3..10 */
     bool audio_enabled;
     int  audio_volume;          /* 0..30 */
     char wifi_ssid[33];
     char wifi_pass[65];
+    char firebase_url[160];     /* URL Firebase Realtime Database */
+    char firebase_auth[80];     /* Database Secret / Auth token (tùy chọn) */
 } app_config_t;
 
 typedef struct {
@@ -98,6 +100,7 @@ typedef struct {
     /* Thông tin mạng */
     char         ip_str[20];
     char         wifi_mode_str[16];
+    bool         sta_connected;
 } app_state_t;
 
 extern app_state_t g_state;

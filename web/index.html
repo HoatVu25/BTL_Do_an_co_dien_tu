@@ -444,6 +444,27 @@
                             <button class="btn btn-outline" type="submit">Lưu Wi-Fi &amp; Kết nối lại</button>
                         </form>
                     </article>
+
+                    <article class="glass-card">
+                        <div class="card-head">
+                            <div>
+                                <h2>Đồng bộ Cloud (Firebase)</h2>
+                                <p class="card-desc">Cho phép xem lịch sử và điều khiển từ xa qua tên miền Vercel</p>
+                            </div>
+                        </div>
+
+                        <form id="formFirebase" class="form-stack">
+                            <div class="field">
+                                <label for="firebaseUrlInput">URL Firebase Realtime Database</label>
+                                <input id="firebaseUrlInput" class="input mono" type="url" placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app">
+                            </div>
+                            <div class="field">
+                                <label for="firebaseAuthInput">Database Secret / Token (tùy chọn)</label>
+                                <input id="firebaseAuthInput" class="input mono" type="password" placeholder="Để trống nếu dùng chế độ Test Rules">
+                            </div>
+                            <button class="btn btn-outline" type="submit">Lưu &amp; Kết nối Cloud</button>
+                        </form>
+                    </article>
                 </div>
             </div>
         </section>
@@ -464,6 +485,7 @@
     <!-- Toast Notification Stack -->
     <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
+    <script src="firebase-config.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

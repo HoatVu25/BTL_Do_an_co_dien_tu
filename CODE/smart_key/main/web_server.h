@@ -10,6 +10,7 @@ extern "C" {
 
 void wifi_and_webserver_start(void);
 void wifi_apply_new_credentials(void);
+void web_handle_command_json(const char *payload);
 
 void web_broadcast_full_state(void);
 void web_broadcast_lcd(const char *line1, const char *line2);

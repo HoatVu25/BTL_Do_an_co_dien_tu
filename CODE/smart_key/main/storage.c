@@ -47,6 +47,8 @@ static void load_defaults(void)
     g_state.config.audio_volume        = 22;
     strncpy(g_state.config.wifi_ssid, DEFAULT_STA_SSID, sizeof(g_state.config.wifi_ssid) - 1);
     strncpy(g_state.config.wifi_pass, DEFAULT_STA_PASS, sizeof(g_state.config.wifi_pass) - 1);
+    strncpy(g_state.config.firebase_url, DEFAULT_FIREBASE_URL, sizeof(g_state.config.firebase_url) - 1);
+    strncpy(g_state.config.firebase_auth, DEFAULT_FIREBASE_AUTH, sizeof(g_state.config.firebase_auth) - 1);
 
     /* Mẫu mặc định ban đầu để dễ kiểm thử */
     g_state.rfid_count = 1;

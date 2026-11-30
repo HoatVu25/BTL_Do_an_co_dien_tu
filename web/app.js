@@ -1,6 +1,8 @@
 /**
- * SmartDoor S3 — Production Web App Client (Real ESP32-S3 WebSocket Only)
- * Đồng bộ trực tiếp với ESP32-S3 qua /ws — Không có chế độ giả lập
+ * SmartDoor S3 — Production Web App Client
+ * Hỗ trợ song song 2 kênh thực tế (không có chế độ giả lập):
+ *  1. Mạng nội bộ (LAN / SoftAP ESP32-S3): WebSocket trực tiếp /ws
+ *  2. Tên miền Internet (Vercel / HTTPS): Firebase Realtime Database (REST + SSE)
  */
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 62;
@@ -17,9 +19,17 @@ const SEC_MODE_LABELS = {
 };
 
 const state = {
+    transport: "local", // "local" (ESP32 WS) | "cloud" (Firebase RTDB)
     connected: false,
+    deviceOnline: false,
     ws: null,
     wsRetryTimer: null,
+    fbPollTimer: null,
+    fbEventSource: null,
+    firebaseUrl: "",
+    firebaseAuth: "",
+    lastRfidTs: 0,
+    lastEnrollTs: 0,
     doorUnlocked: false,
     unlockRemainingMs: 0,
     unlockTotalMs: 3000,
@@ -40,7 +50,8 @@ const state = {
         maxWrongAttempts: 5,
         audioEnabled: true,
         audioVolume: 22,
-        wifiSsid: ""
+        wifiSsid: "",
+        firebaseUrl: ""
     },
     fingerprints: [],
     rfidCards: [],
@@ -86,6 +97,38 @@ function closeConfirm(result) {
     }
 }
 
+function isLocalEspHost() {
+    const h = window.location.hostname;
+    if (!h) return false;
+    return (
+        h === "192.168.4.1" ||
+        h.startsWith("192.168.") ||
+        h.startsWith("10.") ||
+        /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
+        h.endsWith(".local")
+    );
+}
+
+function cleanFirebaseUrl(raw) {
+    return String(raw || "").trim().replace(/\/+$/, "");
+}
+
+function loadSavedFirebaseConfig() {
+    const savedUrl = localStorage.getItem("smartdoor_fb_url") || "";
+    const savedAuth = localStorage.getItem("smartdoor_fb_auth") || "";
+    const defaultUrl = cleanFirebaseUrl(window.SMARTDOOR_FIREBASE_URL || "");
+    const defaultAuth = String(window.SMARTDOOR_FIREBASE_AUTH || "").trim();
+
+    state.firebaseUrl = cleanFirebaseUrl(savedUrl || defaultUrl);
+    state.firebaseAuth = savedAuth || defaultAuth;
+    if (state.firebaseUrl) {
+        document.getElementById("firebaseUrlInput").value = state.firebaseUrl;
+    }
+    if (state.firebaseAuth) {
+        document.getElementById("firebaseAuthInput").value = state.firebaseAuth;
+    }
+}
+
 /* ===================== Theme ===================== */
 function initTheme() {
     const saved = localStorage.getItem("smartdoor_s3_theme") || "dark";
@@ -103,49 +146,42 @@ function applyTheme(theme) {
     document.getElementById("iconMoon").style.display = theme === "light" ? "block" : "none";
 }
 
-/* ===================== WebSocket Connection ===================== */
-function setConnectionUi(connected) {
+/* ===================== Connection Status UI ===================== */
+function setConnectionUi(connected, customText) {
     state.connected = connected;
     const dot = document.getElementById("connDot");
     const label = document.getElementById("connLabel");
     if (connected) {
         dot.className = "pulse-dot live";
-        label.textContent = "Đã kết nối thiết bị";
+        label.textContent = customText || (state.transport === "cloud" ? "Cloud trực tuyến" : "Đã kết nối thiết bị");
     } else {
         dot.className = "pulse-dot offline";
-        label.textContent = "Mất kết nối — Đang thử lại...";
+        label.textContent = customText || "Mất kết nối — Đang thử lại...";
     }
 }
 
-function connectWebSocket() {
-    if (!window.location.host) {
-        setConnectionUi(false);
-        return;
-    }
-
+/* ===================== Transport 1: Local WebSocket (/ws) ===================== */
+function connectLocalWebSocket() {
+    state.transport = "local";
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${proto}//${window.location.host}/ws`;
 
     try {
         state.ws = new WebSocket(wsUrl);
-
         state.ws.onopen = () => {
-            setConnectionUi(true);
+            state.deviceOnline = true;
+            setConnectionUi(true, "Kết nối nội bộ (LAN)");
             sendCmd({ action: "GET_STATE" });
         };
-
         state.ws.onmessage = (ev) => {
-            try {
-                handleEspMessage(JSON.parse(ev.data));
-            } catch (_) {}
+            try { handleLocalWsMessage(JSON.parse(ev.data)); } catch (_) {}
         };
-
         state.ws.onclose = () => {
-            setConnectionUi(false);
+            state.deviceOnline = false;
+            setConnectionUi(false, "Mất kết nối — Đang thử lại...");
             clearTimeout(state.wsRetryTimer);
-            state.wsRetryTimer = setTimeout(connectWebSocket, 3000);
+            state.wsRetryTimer = setTimeout(connectLocalWebSocket, 3000);
         };
-
         state.ws.onerror = () => {
             try { state.ws.close(); } catch (_) {}
         };
@@ -154,16 +190,7 @@ function connectWebSocket() {
     }
 }
 
-function sendCmd(payload) {
-    if (state.connected && state.ws && state.ws.readyState === WebSocket.OPEN) {
-        state.ws.send(JSON.stringify(payload));
-        return true;
-    }
-    showToast("Chưa kết nối tới thiết bị, vui lòng kiểm tra mạng Wi-Fi");
-    return false;
-}
-
-function handleEspMessage(msg) {
+function handleLocalWsMessage(msg) {
     if (msg.type === "FULL_SYNC") {
         if (msg.config) state.config = { ...state.config, ...msg.config };
         if (Array.isArray(msg.fingerprints)) state.fingerprints = msg.fingerprints;
@@ -196,7 +223,7 @@ function handleEspMessage(msg) {
             user: msg.user || "",
             valid: Boolean(msg.valid)
         });
-        if (state.logs.length > 60) state.logs.pop();
+        if (state.logs.length > 200) state.logs.pop();
         if (typeof msg.lcd1 === "string") state.lcd1 = msg.lcd1;
         if (typeof msg.lcd2 === "string") state.lcd2 = msg.lcd2;
         showToast(msg.valid ? `Mở khóa thành công (${msg.method})` : `Từ chối truy cập (${msg.method})`);
@@ -205,14 +232,187 @@ function handleEspMessage(msg) {
         document.getElementById("rfidUidInput").value = msg.uid || "";
         showToast(`Đã đọc mã thẻ: ${msg.uid}`);
     } else if (msg.type === "FP_ENROLL_STATUS") {
-        const box = document.getElementById("fpEnrollBox");
-        const txt = document.getElementById("fpEnrollText");
-        box.hidden = false;
-        txt.textContent = msg.message || "";
-        if (msg.done) {
-            setTimeout(() => { box.hidden = true; }, 3200);
-            showToast(msg.message || "Hoàn tất đăng ký vân tay");
+        showEnrollProgress(msg.message, msg.done);
+    }
+}
+
+/* ===================== Transport 2: Firebase Cloud (Vercel / 4G) ===================== */
+function fbUrl(subpath) {
+    const base = cleanFirebaseUrl(state.firebaseUrl);
+    if (!base.startsWith("https://")) return "";
+    const qs = state.firebaseAuth ? `?auth=${encodeURIComponent(state.firebaseAuth)}` : "";
+    return `${base}/${subpath}.json${qs}`;
+}
+
+function applyFirebaseSnapshot(data) {
+    if (!data || typeof data !== "object") {
+        state.deviceOnline = false;
+        setConnectionUi(true, "Cloud đã nối — Chờ thiết bị");
+        renderAll();
+        return;
+    }
+
+    if (data.config && typeof data.config === "object") {
+        state.config = { ...state.config, ...data.config };
+    }
+    state.fingerprints = Array.isArray(data.fingerprints) ? data.fingerprints.filter(Boolean) : [];
+    state.rfidCards = Array.isArray(data.rfidCards) ? data.rfidCards.filter(Boolean) : [];
+
+    // Logs trên Firebase là object push-keys -> chuyển thành mảng mới nhất trước
+    if (data.logs && typeof data.logs === "object") {
+        const entries = Object.entries(data.logs)
+            .map(([k, v]) => ({ _key: k, ...(v || {}) }))
+            .filter((x) => x.method || x.user || x.time);
+        entries.sort((a, b) => (b.ts || 0) - (a.ts || 0) || b._key.localeCompare(a._key));
+        state.logs = entries;
+    } else {
+        state.logs = [];
+    }
+
+    if (data.state && typeof data.state === "object") {
+        const st = data.state;
+        const nowEpoch = Math.floor(Date.now() / 1000);
+        const lastEpoch = Number(st.epochSec || 0);
+        // Nếu có NTP epoch thì kiểm tra heartbeat <= 40s, nếu chưa có NTP thì tin cờ online
+        state.deviceOnline = lastEpoch > 1700000000
+            ? (Math.abs(nowEpoch - lastEpoch) <= 45)
+            : Boolean(st.online);
+
+        state.doorUnlocked = Boolean(st.doorUnlocked);
+        state.unlockRemainingMs = Number(st.unlockRemainingMs || 0);
+        state.unlockTotalMs = Math.max(1000, (state.config.unlockDurationSec || 3) * 1000);
+        state.lockoutRemainingMs = Number(st.lockoutRemainingMs || 0);
+        state.lockoutTotalMs = 30000;
+        state.wrongAttempts = Number(st.wrongAttempts || 0);
+        state.dualActive = Boolean(st.dualActive);
+        state.dualPrompt = st.dualPrompt || "";
+        state.dualRemainingMs = Number(st.dualRemainingMs || 0);
+        if (typeof st.lcd1 === "string") state.lcd1 = st.lcd1;
+        if (typeof st.lcd2 === "string") state.lcd2 = st.lcd2;
+        if (st.hw) state.hw = { ...state.hw, ...st.hw };
+    }
+
+    if (data.rfidLearned && data.rfidLearned.ts && data.rfidLearned.ts !== state.lastRfidTs) {
+        const isFirst = state.lastRfidTs === 0;
+        state.lastRfidTs = data.rfidLearned.ts;
+        if (!isFirst && data.rfidLearned.uid) {
+            document.getElementById("rfidUidInput").value = data.rfidLearned.uid;
+            showToast(`Đã đọc mã thẻ: ${data.rfidLearned.uid}`);
         }
+    }
+
+    if (data.enrollStatus && data.enrollStatus.ts && data.enrollStatus.ts !== state.lastEnrollTs) {
+        const isFirst = state.lastEnrollTs === 0;
+        state.lastEnrollTs = data.enrollStatus.ts;
+        if (!isFirst && data.enrollStatus.message) {
+            showEnrollProgress(data.enrollStatus.message, Boolean(data.enrollStatus.done));
+        }
+    }
+
+    setConnectionUi(true, state.deviceOnline ? "Cloud trực tuyến" : "Cloud (Thiết bị ngoại tuyến)");
+    syncSettingsFormFromState();
+    renderAll();
+}
+
+async function fetchFirebaseOnce() {
+    const url = fbUrl("smartdoor");
+    if (!url) {
+        setConnectionUi(false, "Chưa nhập URL Firebase");
+        return;
+    }
+    try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        applyFirebaseSnapshot(data);
+    } catch (_) {
+        state.deviceOnline = false;
+        setConnectionUi(false, "Lỗi kết nối Firebase");
+        renderLockHero();
+    }
+}
+
+function connectFirebaseCloud() {
+    state.transport = "cloud";
+    clearInterval(state.fbPollTimer);
+    if (state.fbEventSource) {
+        try { state.fbEventSource.close(); } catch (_) {}
+        state.fbEventSource = null;
+    }
+
+    const url = fbUrl("smartdoor");
+    if (!url) {
+        setConnectionUi(false, "Chưa cấu hình Firebase");
+        renderAll();
+        return;
+    }
+
+    setConnectionUi(false, "Đang kết nối Cloud...");
+    fetchFirebaseOnce();
+
+    // SSE Streaming theo thời gian thực của Firebase Realtime Database
+    if (typeof EventSource !== "undefined") {
+        try {
+            const es = new EventSource(url);
+            state.fbEventSource = es;
+            const onUpdate = () => fetchFirebaseOnce();
+            es.addEventListener("put", onUpdate);
+            es.addEventListener("patch", onUpdate);
+        } catch (_) {}
+    }
+
+    // Dự phòng đồng bộ định kỳ 3 giây
+    state.fbPollTimer = setInterval(fetchFirebaseOnce, 3000);
+}
+
+async function sendFirebaseCommand(payload) {
+    const url = fbUrl("smartdoor/command");
+    if (!url) {
+        showToast("Vui lòng nhập URL Firebase trong tab Cấu hình");
+        return false;
+    }
+    try {
+        const body = JSON.stringify({ id: Date.now(), ...payload });
+        const res = await fetch(url, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return true;
+    } catch (_) {
+        showToast("Không gửi được lệnh lên Firebase Cloud");
+        return false;
+    }
+}
+
+/* ===================== Unified Command Sender ===================== */
+function sendCmd(payload) {
+    if (state.transport === "cloud") {
+        if (!state.firebaseUrl) {
+            showToast("Chưa cấu hình URL Firebase trong tab Cấu hình");
+            return false;
+        }
+        sendFirebaseCommand(payload);
+        return true;
+    }
+
+    if (state.connected && state.ws && state.ws.readyState === WebSocket.OPEN) {
+        state.ws.send(JSON.stringify(payload));
+        return true;
+    }
+    showToast("Chưa kết nối tới thiết bị, vui lòng kiểm tra mạng Wi-Fi");
+    return false;
+}
+
+function showEnrollProgress(message, done) {
+    const box = document.getElementById("fpEnrollBox");
+    const txt = document.getElementById("fpEnrollText");
+    box.hidden = false;
+    txt.textContent = message || "";
+    if (done) {
+        setTimeout(() => { box.hidden = true; }, 3200);
+        showToast(message || "Hoàn tất đăng ký vân tay");
     }
 }
 
@@ -291,7 +491,10 @@ function renderLockHero() {
         btnLock.hidden = true;
         if (!state.connected) {
             alertBadge.className = "badge badge-slate";
-            alertBadge.innerHTML = `<span class="badge-dot"></span><span>Chưa kết nối thiết bị</span>`;
+            alertBadge.innerHTML = `<span class="badge-dot"></span><span>Chưa kết nối</span>`;
+        } else if (!state.deviceOnline) {
+            alertBadge.className = "badge badge-amber";
+            alertBadge.innerHTML = `<span class="badge-dot"></span><span>Thiết bị ngoại tuyến</span>`;
         } else {
             alertBadge.className = state.dualActive ? "badge badge-amber" : "badge badge-emerald";
             alertBadge.innerHTML = state.dualActive
@@ -341,7 +544,7 @@ function renderLogs() {
 
     if (state.logs.length === 0) {
         recentBody.innerHTML = `<tr><td colspan="4" class="empty-cell">Chưa có lịch sử ra vào</td></tr>`;
-        document.getElementById("lastEventSummary").textContent = state.connected ? "Hệ thống sẵn sàng" : "Đang chờ kết nối thiết bị";
+        document.getElementById("lastEventSummary").textContent = state.connected ? "Hệ thống sẵn sàng" : "Đang chờ kết nối";
         document.getElementById("lastEventTime").textContent = "—";
     } else {
         recentBody.innerHTML = state.logs.slice(0, 5).map((l) => `
@@ -442,22 +645,41 @@ function renderKpisAndHealth() {
 
     document.querySelectorAll("#hwHealthBar .hw-chip").forEach((chip) => {
         const key = chip.dataset.hw;
-        chip.classList.toggle("ok", state.connected && state.hw[key] === true);
-        chip.classList.toggle("err", state.connected && state.hw[key] === false);
+        chip.classList.toggle("ok", state.deviceOnline && state.hw[key] === true);
+        chip.classList.toggle("err", state.deviceOnline && state.hw[key] === false);
     });
 }
 
 function syncSettingsFormFromState() {
+    const activeEl = document.activeElement;
     const r = document.querySelector(`input[name="securityMode"][value="${state.config.securityMode}"]`);
     if (r) r.checked = true;
-    document.getElementById("settingPinCode").value = state.config.pinCode || "123456";
-    document.getElementById("settingUnlockSec").value = state.config.unlockDurationSec || 3;
-    document.getElementById("settingDualTimeout").value = state.config.dualTimeoutSec || 15;
-    document.getElementById("settingMaxWrong").value = state.config.maxWrongAttempts || 5;
+
+    const pinEl = document.getElementById("settingPinCode");
+    if (activeEl !== pinEl) pinEl.value = state.config.pinCode || "123456";
+
+    const unlockEl = document.getElementById("settingUnlockSec");
+    if (activeEl !== unlockEl) unlockEl.value = state.config.unlockDurationSec || 3;
+
+    const dualEl = document.getElementById("settingDualTimeout");
+    if (activeEl !== dualEl) dualEl.value = state.config.dualTimeoutSec || 15;
+
+    const wrongEl = document.getElementById("settingMaxWrong");
+    if (activeEl !== wrongEl) wrongEl.value = state.config.maxWrongAttempts || 5;
+
     document.getElementById("settingAudioEnabled").checked = state.config.audioEnabled !== false;
-    document.getElementById("settingVolume").value = state.config.audioVolume ?? 22;
-    document.getElementById("volumeReadout").textContent = `${state.config.audioVolume ?? 22} / 30`;
-    if (state.config.wifiSsid) document.getElementById("wifiSsidInput").value = state.config.wifiSsid;
+
+    const volEl = document.getElementById("settingVolume");
+    if (activeEl !== volEl) {
+        volEl.value = state.config.audioVolume ?? 22;
+        document.getElementById("volumeReadout").textContent = `${state.config.audioVolume ?? 22} / 30`;
+    }
+
+    const ssidEl = document.getElementById("wifiSsidInput");
+    if (activeEl !== ssidEl && state.config.wifiSsid) ssidEl.value = state.config.wifiSsid;
+
+    const fbEl = document.getElementById("firebaseUrlInput");
+    if (activeEl !== fbEl && state.config.firebaseUrl) fbEl.value = state.config.firebaseUrl;
 }
 
 function renderAll() {
@@ -519,11 +741,15 @@ function bindEvents() {
     });
 
     document.getElementById("btnRemoteUnlock").addEventListener("click", () => {
-        sendCmd({ action: "REMOTE_UNLOCK" });
+        if (sendCmd({ action: "REMOTE_UNLOCK" }) && state.transport === "cloud") {
+            showToast("Đã gửi lệnh mở khóa qua Cloud...");
+        }
     });
 
     document.getElementById("btnForceLock").addEventListener("click", () => {
-        sendCmd({ action: "FORCE_LOCK" });
+        if (sendCmd({ action: "FORCE_LOCK" }) && state.transport === "cloud") {
+            showToast("Đã gửi lệnh khóa ngay qua Cloud...");
+        }
     });
 
     document.getElementById("logSearchInput").addEventListener("input", renderLogs);
@@ -532,10 +758,10 @@ function bindEvents() {
     document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
 
     document.getElementById("btnClearLogs").addEventListener("click", async () => {
-        const ok = await askConfirm("Xóa toàn bộ nhật ký?", "Toàn bộ lịch sử ra vào trên thiết bị sẽ bị xóa và không thể khôi phục.");
+        const ok = await askConfirm("Xóa toàn bộ nhật ký?", "Toàn bộ lịch sử ra vào trên thiết bị và Cloud sẽ bị xóa.");
         if (!ok) return;
         if (sendCmd({ action: "CLEAR_LOGS" })) {
-            showToast("Đã xóa toàn bộ nhật ký");
+            showToast("Đã gửi yêu cầu xóa nhật ký");
         }
     });
 
@@ -549,10 +775,7 @@ function bindEvents() {
             return;
         }
         if (sendCmd({ action: "ENROLL_FP", id, name })) {
-            const box = document.getElementById("fpEnrollBox");
-            const txt = document.getElementById("fpEnrollText");
-            box.hidden = false;
-            txt.textContent = "Đã gửi lệnh đăng ký, vui lòng đặt ngón tay lên cảm biến...";
+            showEnrollProgress("Đã gửi lệnh đăng ký, vui lòng đặt ngón tay lên cảm biến...", false);
         }
     });
 
@@ -659,14 +882,43 @@ function bindEvents() {
             document.getElementById("wifiPassInput").value = "";
         }
     });
+
+    document.getElementById("formFirebase").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const url = cleanFirebaseUrl(document.getElementById("firebaseUrlInput").value);
+        const auth = document.getElementById("firebaseAuthInput").value.trim();
+        if (!url.startsWith("https://")) {
+            showToast("URL Firebase phải bắt đầu bằng https://");
+            return;
+        }
+        state.firebaseUrl = url;
+        state.firebaseAuth = auth;
+        localStorage.setItem("smartdoor_fb_url", url);
+        localStorage.setItem("smartdoor_fb_auth", auth);
+
+        if (state.transport === "local") {
+            if (sendCmd({ action: "SAVE_FIREBASE", firebaseUrl: url, firebaseAuth: auth })) {
+                showToast("Đã lưu cấu hình Firebase lên ESP32-S3");
+            }
+        } else {
+            connectFirebaseCloud();
+            showToast("Đang kết nối tới Firebase Cloud...");
+        }
+    });
 }
 
 /* ===================== Bootstrap ===================== */
 document.addEventListener("DOMContentLoaded", () => {
     initTheme();
+    loadSavedFirebaseConfig();
     syncSettingsFormFromState();
     bindEvents();
     renderAll();
-    connectWebSocket();
+
+    if (isLocalEspHost()) {
+        connectLocalWebSocket();
+    } else {
+        connectFirebaseCloud();
+    }
     setInterval(tickTimers, 250);
 });

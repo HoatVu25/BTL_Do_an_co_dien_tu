@@ -66,10 +66,17 @@ typedef enum {
     TRACK_ENROLL_OK     = 8, /* Đăng ký dữ liệu mới thành công. */
 } dfplayer_track_t;
 
-/* Thông số Wi-Fi mặc định */
+/* Thông số Wi-Fi & Firebase Cloud mặc định (có thể đổi trực tiếp trên Web App) */
 #define DEFAULT_AP_SSID         "SmartDoor_Nhom13"
 #define DEFAULT_AP_PASS         "12345678"
 #define DEFAULT_STA_SSID        ""
 #define DEFAULT_STA_PASS        ""
+
+/* Dán URL Firebase Realtime Database của bạn (không có dấu / ở cuối), ví dụ:
+ * "https://smartdoor-nhom13-default-rtdb.asia-southeast1.firebasedatabase.app"
+ * Có thể để trống ở đây và nhập trực tiếp trên tab Cấu hình của Web App!
+ */
+#define DEFAULT_FIREBASE_URL    ""
+#define DEFAULT_FIREBASE_AUTH   ""
 
 #endif /* BOARD_PINS_H */
