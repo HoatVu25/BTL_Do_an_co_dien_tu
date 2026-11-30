@@ -57,13 +57,13 @@ Hệ thống khóa cửa thông minh được xây dựng nhằm nâng cao độ
 
 ## 🖨️ 3. Thiết Kế Vỏ Hộp 3D & Cơ Khí (CAD / 3D Printing)
 
-Vỏ hộp điều khiển được thiết kế tham số tối ưu bằng OpenSCAD và xuất file lưới 3D `.STL` chất lượng cao, phục vụ gia công in 3D (FDM/SLA):
-- **Kích thước bao phủ:** $130.0 \times 210.0 \times 51.5\text{ mm}$ (Thân dưới sâu $48\text{ mm}$ + Nắp trên mỏng $3.5\text{ mm}$ giúp tiết kiệm tối đa nhựa in 3D và chi phí gia công).
-- **Bố cục lắp ráp công thái học (Ergonomic Layout):**
-  - **Hàng 1 (Trên cùng - Xác thực):** Cảm biến vân tay quang học AS608 ($15.6 \times 18.5\text{ mm}$) và Module đọc thẻ từ RFID-RC522 ($40 \times 60\text{ mm}$).
-  - **Hàng 2 (Ở giữa - Hiển thị):** Màn hình LCD 16x2 I2C đục hở cửa sổ $72.0 \times 27.0\text{ mm}$ kèm **4 trụ vít M3** (tâm $75.0 \times 31.0\text{ mm}$) ở mặt sau nắp để bắt chặt bo LCD.
-  - **Hàng 3 (Dưới cùng - Nhập mã PIN):** Bàn phím cứng ma trận $65 \times 64\text{ mm}$ đặt chính giữa cân đối tuyệt đối.
-  - **Đáy hộp:** Mạch in trung tâm PCB ($100 \times 100\text{ mm}$) đặt dưới đáy kèm 4 trụ vít M3 tâm $92 \times 92\text{ mm}$ và 4 gờ chữ L cố định góc; không gian trong hộp rộng rãi để đi dây cắm ESP32, Relay và Domino.
+Vỏ hộp điều khiển (Bản v5.0) được thiết kế tham số bằng OpenSCAD và xuất file lưới 3D `.STL` chuẩn in 3D, đã kiểm tra thực tế kích thước linh kiện, mối nối lắp ghép và không gian đấu nối dây:
+- **Kích thước bao phủ:** $136.0 \times 216.0 \times 58.0\text{ mm}$ (Thân dưới sâu $55\text{ mm}$ + Nắp trên mỏng $3.0\text{ mm}$ tiết kiệm nhựa in 3D, có gờ ngàm định vị 4 cạnh + 4 trụ ốc góc M3).
+- **Bố cục lắp ráp & đi dây tối ưu:**
+  - **Hàng 1 (Trên cùng):** Cảm biến vân tay quang học **AS608** ($20.5 \times 55.0 \times 21.0\text{ mm}$) lắp **nằm dọc áp mặt trong nắp** kèm khung kẹp chữ U chừa hở đuôi dây 6 pin JST, và Module **RFID-RC522** ($40 \times 60\text{ mm}$, vách RF $1.5\text{ mm}$, chừa hở hàng chân SPI hướng xuống PCB).
+  - **Hàng 2 (Ở giữa):** Màn hình **LCD 16×2 I2C** đục hở cửa sổ $72.0 \times 27.0\text{ mm}$, **4 trụ vít M3** tâm $75.0 \times 31.0\text{ mm}$ cao $5.5\text{ mm}$ để khung bezel $8.5\text{ mm}$ nhô vừa phẳng mặt nắp, dư $25\text{ mm}$ bên trái cắm 4 dây Dupont I2C.
+  - **Hàng 3 (Dưới cùng):** Bàn phím cứng ma trận **4×4** ($65 \times 64\text{ mm}$ + đuôi PCB xanh 8 chân dài $8.5\text{ mm}$) lắp áp từ **mặt trong ép ra** qua cửa sổ $60.2 \times 59.2\text{ mm}$, che kín hoàn toàn đuôi mạch xanh bên trong và dư $14.5\text{ mm}$ phía dưới cắm dây bus.
+  - **Đáy hộp:** Mạch in trung tâm **PCB $100 \times 100\text{ mm}$** (4 trụ M3 tâm $92 \times 92\text{ mm}$ + 4 gờ L góc), dư $15\text{ mm}$ hai bên hông và khoang trống giữa hộp $10 \sim 24\text{ mm}$ để đấu nối toàn bộ dây từ PCB lên nắp mà không cấn khi đóng nắp.
 - Chi tiết xem tại: [`mo_hinh_3d/README_3D.md`](mo_hinh_3d/README_3D.md)
 
 ---
