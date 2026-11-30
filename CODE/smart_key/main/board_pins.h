@@ -76,7 +76,7 @@ typedef enum {
  * "https://smartdoor-nhom13-default-rtdb.asia-southeast1.firebasedatabase.app"
  * Có thể để trống ở đây và nhập trực tiếp trên tab Cấu hình của Web App!
  */
-#define DEFAULT_FIREBASE_URL    ""
+#define DEFAULT_FIREBASE_URL    "https://smartdoor-nhom13-default-rtdb.asia-southeast1.firebasedatabase.app"
 #define DEFAULT_FIREBASE_AUTH   ""
 
 #endif /* BOARD_PINS_H */
