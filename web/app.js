@@ -1,0 +1,672 @@
+/**
+ * SmartDoor S3 — Production Web App Client (Real ESP32-S3 WebSocket Only)
+ * Đồng bộ trực tiếp với ESP32-S3 qua /ws — Không có chế độ giả lập
+ */
+
+const RING_CIRCUMFERENCE = 2 * Math.PI * 62;
+
+const SVG_LOCKED = `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+const SVG_UNLOCKED = `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`;
+const SVG_ALERT = `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+
+const SEC_MODE_LABELS = {
+    1: "1 lớp (Linh hoạt)",
+    2: "2FA: Vân tay + PIN",
+    3: "2FA: RFID + PIN",
+    4: "2FA: Vân tay + RFID"
+};
+
+const state = {
+    connected: false,
+    ws: null,
+    wsRetryTimer: null,
+    doorUnlocked: false,
+    unlockRemainingMs: 0,
+    unlockTotalMs: 3000,
+    lockoutRemainingMs: 0,
+    lockoutTotalMs: 30000,
+    wrongAttempts: 0,
+    dualActive: false,
+    dualPrompt: "",
+    dualRemainingMs: 0,
+    lcd1: " SMART DOOR S3  ",
+    lcd2: "TRANG THAI: KHOA",
+    hw: { lcd: false, rc522: false, as608: false, dfplayer: false, keypad: false },
+    config: {
+        securityMode: 1,
+        dualTimeoutSec: 15,
+        pinCode: "123456",
+        unlockDurationSec: 3,
+        maxWrongAttempts: 5,
+        audioEnabled: true,
+        audioVolume: 22,
+        wifiSsid: ""
+    },
+    fingerprints: [],
+    rfidCards: [],
+    logs: []
+};
+
+let confirmResolver = null;
+let lastTickMs = Date.now();
+
+/* ===================== Utilities ===================== */
+function esc(str) {
+    return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
+function showToast(msg) {
+    const stack = document.getElementById("toastStack");
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    stack.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+}
+
+function askConfirm(title, message) {
+    return new Promise((resolve) => {
+        confirmResolver = resolve;
+        document.getElementById("confirmTitle").textContent = title;
+        document.getElementById("confirmMessage").textContent = message;
+        document.getElementById("confirmBackdrop").hidden = false;
+        document.getElementById("confirmOk").focus();
+    });
+}
+
+function closeConfirm(result) {
+    document.getElementById("confirmBackdrop").hidden = true;
+    if (confirmResolver) {
+        confirmResolver(result);
+        confirmResolver = null;
+    }
+}
+
+/* ===================== Theme ===================== */
+function initTheme() {
+    const saved = localStorage.getItem("smartdoor_s3_theme") || "dark";
+    applyTheme(saved);
+    document.getElementById("btnThemeToggle").addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+        localStorage.setItem("smartdoor_s3_theme", next);
+    });
+}
+
+function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    document.getElementById("iconSun").style.display = theme === "dark" ? "block" : "none";
+    document.getElementById("iconMoon").style.display = theme === "light" ? "block" : "none";
+}
+
+/* ===================== WebSocket Connection ===================== */
+function setConnectionUi(connected) {
+    state.connected = connected;
+    const dot = document.getElementById("connDot");
+    const label = document.getElementById("connLabel");
+    if (connected) {
+        dot.className = "pulse-dot live";
+        label.textContent = "Đã kết nối thiết bị";
+    } else {
+        dot.className = "pulse-dot offline";
+        label.textContent = "Mất kết nối — Đang thử lại...";
+    }
+}
+
+function connectWebSocket() {
+    if (!window.location.host) {
+        setConnectionUi(false);
+        return;
+    }
+
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${proto}//${window.location.host}/ws`;
+
+    try {
+        state.ws = new WebSocket(wsUrl);
+
+        state.ws.onopen = () => {
+            setConnectionUi(true);
+            sendCmd({ action: "GET_STATE" });
+        };
+
+        state.ws.onmessage = (ev) => {
+            try {
+                handleEspMessage(JSON.parse(ev.data));
+            } catch (_) {}
+        };
+
+        state.ws.onclose = () => {
+            setConnectionUi(false);
+            clearTimeout(state.wsRetryTimer);
+            state.wsRetryTimer = setTimeout(connectWebSocket, 3000);
+        };
+
+        state.ws.onerror = () => {
+            try { state.ws.close(); } catch (_) {}
+        };
+    } catch (_) {
+        setConnectionUi(false);
+    }
+}
+
+function sendCmd(payload) {
+    if (state.connected && state.ws && state.ws.readyState === WebSocket.OPEN) {
+        state.ws.send(JSON.stringify(payload));
+        return true;
+    }
+    showToast("Chưa kết nối tới thiết bị, vui lòng kiểm tra mạng Wi-Fi");
+    return false;
+}
+
+function handleEspMessage(msg) {
+    if (msg.type === "FULL_SYNC") {
+        if (msg.config) state.config = { ...state.config, ...msg.config };
+        if (Array.isArray(msg.fingerprints)) state.fingerprints = msg.fingerprints;
+        if (Array.isArray(msg.rfidCards)) state.rfidCards = msg.rfidCards;
+        if (Array.isArray(msg.logs)) state.logs = msg.logs;
+        if (msg.hw) state.hw = { ...state.hw, ...msg.hw };
+
+        state.doorUnlocked = Boolean(msg.doorUnlocked);
+        state.unlockRemainingMs = Number(msg.unlockRemainingMs || 0);
+        state.unlockTotalMs = Math.max(1000, (state.config.unlockDurationSec || 3) * 1000);
+        state.lockoutRemainingMs = Number(msg.lockoutRemainingMs || 0);
+        state.lockoutTotalMs = 30000;
+        state.wrongAttempts = Number(msg.wrongAttempts || 0);
+        state.dualActive = Boolean(msg.dualActive);
+        state.dualPrompt = msg.dualPrompt || "";
+        state.dualRemainingMs = Number(msg.dualRemainingMs || 0);
+        if (typeof msg.lcd1 === "string") state.lcd1 = msg.lcd1;
+        if (typeof msg.lcd2 === "string") state.lcd2 = msg.lcd2;
+
+        syncSettingsFormFromState();
+        renderAll();
+    } else if (msg.type === "LCD_UPDATE") {
+        state.lcd1 = msg.line1 || "";
+        state.lcd2 = msg.line2 || "";
+        renderLcd();
+    } else if (msg.type === "ACCESS_EVENT") {
+        state.logs.unshift({
+            time: msg.time || "",
+            method: msg.method || "SYSTEM",
+            user: msg.user || "",
+            valid: Boolean(msg.valid)
+        });
+        if (state.logs.length > 60) state.logs.pop();
+        if (typeof msg.lcd1 === "string") state.lcd1 = msg.lcd1;
+        if (typeof msg.lcd2 === "string") state.lcd2 = msg.lcd2;
+        showToast(msg.valid ? `Mở khóa thành công (${msg.method})` : `Từ chối truy cập (${msg.method})`);
+        renderAll();
+    } else if (msg.type === "RFID_SCANNED_LEARN") {
+        document.getElementById("rfidUidInput").value = msg.uid || "";
+        showToast(`Đã đọc mã thẻ: ${msg.uid}`);
+    } else if (msg.type === "FP_ENROLL_STATUS") {
+        const box = document.getElementById("fpEnrollBox");
+        const txt = document.getElementById("fpEnrollText");
+        box.hidden = false;
+        txt.textContent = msg.message || "";
+        if (msg.done) {
+            setTimeout(() => { box.hidden = true; }, 3200);
+            showToast(msg.message || "Hoàn tất đăng ký vân tay");
+        }
+    }
+}
+
+/* ===================== Countdown Ticker ===================== */
+function tickTimers() {
+    const now = Date.now();
+    const dt = now - lastTickMs;
+    lastTickMs = now;
+
+    let changed = false;
+    if (state.doorUnlocked && state.unlockRemainingMs > 0) {
+        state.unlockRemainingMs = Math.max(0, state.unlockRemainingMs - dt);
+        changed = true;
+    }
+    if (state.lockoutRemainingMs > 0) {
+        state.lockoutRemainingMs = Math.max(0, state.lockoutRemainingMs - dt);
+        changed = true;
+    }
+    if (state.dualActive && state.dualRemainingMs > 0) {
+        state.dualRemainingMs = Math.max(0, state.dualRemainingMs - dt);
+        changed = true;
+    }
+    if (changed) renderLockHero();
+}
+
+/* ===================== Render Functions ===================== */
+function renderLcd() {
+    document.getElementById("lcdLine1").textContent = (state.lcd1 || "").padEnd(16, " ").slice(0, 16);
+    document.getElementById("lcdLine2").textContent = (state.lcd2 || "").padEnd(16, " ").slice(0, 16);
+}
+
+function renderLockHero() {
+    const orbit = document.getElementById("lockOrbit");
+    const ring = document.getElementById("ringProgress");
+    const glyph = document.getElementById("lockGlyph");
+    const headline = document.getElementById("doorStateHeadline");
+    const desc = document.getElementById("doorStateDesc");
+    const btnUnlock = document.getElementById("btnRemoteUnlock");
+    const btnLock = document.getElementById("btnForceLock");
+    const alertBadge = document.getElementById("systemAlertBadge");
+    const dualBanner = document.getElementById("dualBanner");
+
+    orbit.classList.remove("is-locked", "is-unlocked", "is-lockout");
+
+    if (state.lockoutRemainingMs > 0) {
+        const sec = Math.ceil(state.lockoutRemainingMs / 1000);
+        const ratio = state.lockoutRemainingMs / Math.max(1000, state.lockoutTotalMs);
+        orbit.classList.add("is-lockout");
+        ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+        glyph.innerHTML = SVG_ALERT;
+        headline.textContent = `TẠM KHÓA (${sec}s)`;
+        desc.textContent = "Phát hiện nhập sai quá số lần cho phép";
+        btnUnlock.disabled = false;
+        btnLock.hidden = true;
+        alertBadge.className = "badge badge-rose";
+        alertBadge.innerHTML = `<span class="badge-dot"></span><span>Tạm khóa an ninh (${sec}s)</span>`;
+    } else if (state.doorUnlocked) {
+        const sec = Math.ceil(state.unlockRemainingMs / 1000);
+        const ratio = state.unlockRemainingMs / Math.max(1000, state.unlockTotalMs);
+        orbit.classList.add("is-unlocked");
+        ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+        glyph.innerHTML = SVG_UNLOCKED;
+        headline.textContent = "CHỐT ĐANG MỞ";
+        desc.textContent = sec > 0 ? `Tự động khóa lại sau ${sec} giây` : "Chốt khóa đang được mở";
+        btnUnlock.disabled = true;
+        btnLock.hidden = false;
+        alertBadge.className = "badge badge-emerald";
+        alertBadge.innerHTML = `<span class="badge-dot"></span><span>Đang mở khóa</span>`;
+    } else {
+        orbit.classList.add("is-locked");
+        ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
+        glyph.innerHTML = SVG_LOCKED;
+        headline.textContent = "CHỐT ĐANG KHÓA";
+        desc.textContent = "Chốt khóa đang ở trạng thái an toàn";
+        btnUnlock.disabled = false;
+        btnLock.hidden = true;
+        if (!state.connected) {
+            alertBadge.className = "badge badge-slate";
+            alertBadge.innerHTML = `<span class="badge-dot"></span><span>Chưa kết nối thiết bị</span>`;
+        } else {
+            alertBadge.className = state.dualActive ? "badge badge-amber" : "badge badge-emerald";
+            alertBadge.innerHTML = state.dualActive
+                ? `<span class="badge-dot"></span><span>Đang chờ 2FA bước 2</span>`
+                : `<span class="badge-dot"></span><span>Hệ thống an toàn</span>`;
+        }
+    }
+
+    if (state.dualActive) {
+        const dSec = Math.ceil(state.dualRemainingMs / 1000);
+        dualBanner.hidden = false;
+        document.getElementById("dualBannerText").textContent =
+            `Chờ bước 2: ${state.dualPrompt || "Hoàn tất xác thực"} (${dSec}s)`;
+    } else {
+        dualBanner.hidden = true;
+    }
+
+    document.getElementById("kpiDoorState").textContent = state.doorUnlocked ? "Đang mở" : "Đang khóa";
+}
+
+function methodBadge(method) {
+    const map = {
+        FINGERPRINT: ["badge-sky", "Vân tay"],
+        RFID: ["badge-emerald", "RFID"],
+        KEYPAD: ["badge-amber", "PIN"],
+        "2FA": ["badge-emerald", "2FA"],
+        WEB: ["badge-slate", "Web App"]
+    };
+    const [cls, label] = map[method] || ["badge-slate", esc(method)];
+    return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function resultBadge(valid) {
+    return valid
+        ? `<span class="badge badge-emerald">Hợp lệ</span>`
+        : `<span class="badge badge-rose">Từ chối</span>`;
+}
+
+function renderLogs() {
+    const recentBody = document.getElementById("recentLogsBody");
+    const fullBody = document.getElementById("fullLogsBody");
+    const q = (document.getElementById("logSearchInput").value || "").trim().toLowerCase();
+    const fMethod = document.getElementById("filterMethod").value;
+    const fStatus = document.getElementById("filterStatus").value;
+
+    document.getElementById("logCountBadge").textContent = String(state.logs.length);
+
+    if (state.logs.length === 0) {
+        recentBody.innerHTML = `<tr><td colspan="4" class="empty-cell">Chưa có lịch sử ra vào</td></tr>`;
+        document.getElementById("lastEventSummary").textContent = state.connected ? "Hệ thống sẵn sàng" : "Đang chờ kết nối thiết bị";
+        document.getElementById("lastEventTime").textContent = "—";
+    } else {
+        recentBody.innerHTML = state.logs.slice(0, 5).map((l) => `
+            <tr>
+                <td class="mono-muted">${esc(l.time)}</td>
+                <td>${methodBadge(l.method)}</td>
+                <td>${esc(l.user)}</td>
+                <td>${resultBadge(l.valid)}</td>
+            </tr>
+        `).join("");
+
+        const latest = state.logs[0];
+        document.getElementById("lastEventSummary").textContent = `${latest.method}: ${latest.user}`;
+        document.getElementById("lastEventTime").textContent = latest.time;
+    }
+
+    const filtered = state.logs.filter((l) => {
+        if (fMethod !== "ALL" && l.method !== fMethod) return false;
+        if (fStatus === "VALID" && !l.valid) return false;
+        if (fStatus === "INVALID" && l.valid) return false;
+        if (q && !(`${l.user} ${l.method} ${l.time}`).toLowerCase().includes(q)) return false;
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        fullBody.innerHTML = `<tr><td colspan="5" class="empty-cell">Không tìm thấy bản ghi phù hợp</td></tr>`;
+    } else {
+        fullBody.innerHTML = filtered.map((l, idx) => `
+            <tr>
+                <td class="mono-muted">${idx + 1}</td>
+                <td class="mono-muted">${esc(l.time)}</td>
+                <td>${methodBadge(l.method)}</td>
+                <td>${esc(l.user)}</td>
+                <td>${resultBadge(l.valid)}</td>
+            </tr>
+        `).join("");
+    }
+}
+
+function renderUsers() {
+    const fpWrap = document.getElementById("fpListContainer");
+    const rfidWrap = document.getElementById("rfidListContainer");
+
+    if (state.fingerprints.length === 0) {
+        fpWrap.innerHTML = `<div class="empty-cell">Chưa có vân tay nào được đăng ký</div>`;
+    } else {
+        fpWrap.innerHTML = state.fingerprints.map((f) => `
+            <div class="entity-item">
+                <div class="entity-meta">
+                    <div class="entity-title">
+                        <span class="mono-pill">ID #${esc(f.id)}</span>
+                        <span>${esc(f.name)}</span>
+                    </div>
+                    <div class="entity-sub">Đăng ký: ${esc(f.addedAt || "—")}</div>
+                </div>
+                <button class="btn btn-danger-soft btn-sm" type="button" data-del-fp="${esc(f.id)}">Xóa</button>
+            </div>
+        `).join("");
+    }
+
+    if (state.rfidCards.length === 0) {
+        rfidWrap.innerHTML = `<div class="empty-cell">Chưa có thẻ RFID nào được lưu</div>`;
+    } else {
+        rfidWrap.innerHTML = state.rfidCards.map((c) => `
+            <div class="entity-item">
+                <div class="entity-meta">
+                    <div class="entity-title">
+                        <span class="mono-pill">${esc(c.uid)}</span>
+                        <span>${esc(c.name)}</span>
+                    </div>
+                    <div class="entity-sub">Thêm lúc: ${esc(c.addedAt || "—")}</div>
+                </div>
+                <button class="btn btn-danger-soft btn-sm" type="button" data-del-rfid="${esc(c.uid)}">Xóa</button>
+            </div>
+        `).join("");
+    }
+
+    const usedIds = new Set(state.fingerprints.map((f) => Number(f.id)));
+    let nextId = 1;
+    while (usedIds.has(nextId) && nextId < 162) nextId++;
+    const idInput = document.getElementById("fpIdInput");
+    if (document.activeElement !== idInput) idInput.value = String(nextId);
+}
+
+function renderKpisAndHealth() {
+    const validCnt = state.logs.filter((l) => l.valid).length;
+    const invalidCnt = state.logs.filter((l) => !l.valid).length;
+
+    document.getElementById("kpiValidCount").textContent = String(validCnt);
+    document.getElementById("kpiInvalidCount").textContent = String(invalidCnt);
+    document.getElementById("kpiWrongStreak").textContent = `Sai liên tiếp: ${state.wrongAttempts} / ${state.config.maxWrongAttempts}`;
+    document.getElementById("kpiSecMode").textContent = `Chế độ: ${SEC_MODE_LABELS[state.config.securityMode] || "1 lớp"}`;
+    document.getElementById("kpiFpCount").textContent = String(state.fingerprints.length);
+    document.getElementById("kpiRfidCount").textContent = String(state.rfidCards.length);
+    document.getElementById("kpiAudioInfo").textContent = state.config.audioEnabled
+        ? `Âm thanh: Bật (${state.config.audioVolume}/30)`
+        : "Âm thanh: Đang tắt tiếng";
+
+    document.querySelectorAll("#hwHealthBar .hw-chip").forEach((chip) => {
+        const key = chip.dataset.hw;
+        chip.classList.toggle("ok", state.connected && state.hw[key] === true);
+        chip.classList.toggle("err", state.connected && state.hw[key] === false);
+    });
+}
+
+function syncSettingsFormFromState() {
+    const r = document.querySelector(`input[name="securityMode"][value="${state.config.securityMode}"]`);
+    if (r) r.checked = true;
+    document.getElementById("settingPinCode").value = state.config.pinCode || "123456";
+    document.getElementById("settingUnlockSec").value = state.config.unlockDurationSec || 3;
+    document.getElementById("settingDualTimeout").value = state.config.dualTimeoutSec || 15;
+    document.getElementById("settingMaxWrong").value = state.config.maxWrongAttempts || 5;
+    document.getElementById("settingAudioEnabled").checked = state.config.audioEnabled !== false;
+    document.getElementById("settingVolume").value = state.config.audioVolume ?? 22;
+    document.getElementById("volumeReadout").textContent = `${state.config.audioVolume ?? 22} / 30`;
+    if (state.config.wifiSsid) document.getElementById("wifiSsidInput").value = state.config.wifiSsid;
+}
+
+function renderAll() {
+    renderLockHero();
+    renderLcd();
+    renderKpisAndHealth();
+    renderLogs();
+    renderUsers();
+}
+
+/* ===================== Navigation & Events ===================== */
+function switchTab(tabId) {
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+        const active = b.dataset.tab === tabId;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+        const active = p.id === tabId;
+        p.classList.toggle("active", active);
+        p.hidden = !active;
+    });
+}
+
+function exportCsv() {
+    const rows = [["STT", "Thoi_gian", "Phuong_thuc", "Chi_tiet", "Ket_qua"]];
+    state.logs.forEach((l, i) => {
+        rows.push([
+            i + 1,
+            l.time,
+            l.method,
+            `"${String(l.user).replace(/"/g, '""')}"`,
+            l.valid ? "Hop le" : "Tu choi"
+        ]);
+    });
+    const csv = "\uFEFF" + rows.map((r) => r.join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `smartdoor_logs_${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Đã xuất file nhật ký CSV");
+}
+
+function bindEvents() {
+    document.querySelectorAll(".tab-btn").forEach((b) =>
+        b.addEventListener("click", () => switchTab(b.dataset.tab))
+    );
+    document.querySelectorAll("[data-jump]").forEach((b) =>
+        b.addEventListener("click", () => switchTab(b.dataset.jump))
+    );
+
+    document.getElementById("confirmCancel").addEventListener("click", () => closeConfirm(false));
+    document.getElementById("confirmOk").addEventListener("click", () => closeConfirm(true));
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeConfirm(false);
+    });
+
+    document.getElementById("btnRemoteUnlock").addEventListener("click", () => {
+        sendCmd({ action: "REMOTE_UNLOCK" });
+    });
+
+    document.getElementById("btnForceLock").addEventListener("click", () => {
+        sendCmd({ action: "FORCE_LOCK" });
+    });
+
+    document.getElementById("logSearchInput").addEventListener("input", renderLogs);
+    document.getElementById("filterMethod").addEventListener("change", renderLogs);
+    document.getElementById("filterStatus").addEventListener("change", renderLogs);
+    document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
+
+    document.getElementById("btnClearLogs").addEventListener("click", async () => {
+        const ok = await askConfirm("Xóa toàn bộ nhật ký?", "Toàn bộ lịch sử ra vào trên thiết bị sẽ bị xóa và không thể khôi phục.");
+        if (!ok) return;
+        if (sendCmd({ action: "CLEAR_LOGS" })) {
+            showToast("Đã xóa toàn bộ nhật ký");
+        }
+    });
+
+    document.getElementById("formAddFingerprint").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const id = parseInt(document.getElementById("fpIdInput").value, 10);
+        const name = document.getElementById("fpNameInput").value.trim();
+        if (!id || id < 1 || id > 162 || !name) return;
+        if (state.fingerprints.some((f) => Number(f.id) === id)) {
+            showToast(`ID vân tay #${id} đã tồn tại`);
+            return;
+        }
+        if (sendCmd({ action: "ENROLL_FP", id, name })) {
+            const box = document.getElementById("fpEnrollBox");
+            const txt = document.getElementById("fpEnrollText");
+            box.hidden = false;
+            txt.textContent = "Đã gửi lệnh đăng ký, vui lòng đặt ngón tay lên cảm biến...";
+        }
+    });
+
+    document.getElementById("fpListContainer").addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-del-fp]");
+        if (!btn) return;
+        const id = parseInt(btn.dataset.delFp, 10);
+        const ok = await askConfirm(`Xóa vân tay ID #${id}?`, "Mẫu vân tay này sẽ bị xóa khỏi thiết bị.");
+        if (!ok) return;
+        sendCmd({ action: "DELETE_FP", id });
+    });
+
+    document.getElementById("btnScanRfidLearn").addEventListener("click", () => {
+        if (sendCmd({ action: "START_RFID_LEARN" })) {
+            showToast("Hãy đưa thẻ từ vào gần đầu đọc...");
+        }
+    });
+
+    document.getElementById("formAddRfid").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const uid = document.getElementById("rfidUidInput").value.trim().toUpperCase();
+        const name = document.getElementById("rfidNameInput").value.trim();
+        if (!uid || !name) return;
+        if (state.rfidCards.some((c) => c.uid === uid)) {
+            showToast(`Thẻ ${uid} đã có trong danh sách`);
+            return;
+        }
+        if (sendCmd({ action: "ADD_RFID", uid, name })) {
+            document.getElementById("rfidUidInput").value = "";
+            document.getElementById("rfidNameInput").value = "";
+            showToast(`Đã lưu thẻ cho ${name}`);
+        }
+    });
+
+    document.getElementById("rfidListContainer").addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-del-rfid]");
+        if (!btn) return;
+        const uid = btn.dataset.delRfid;
+        const ok = await askConfirm(`Xóa thẻ RFID ${uid}?`, "Thẻ này sẽ không còn mở được khóa nữa.");
+        if (!ok) return;
+        sendCmd({ action: "DELETE_RFID", uid });
+    });
+
+    document.getElementById("btnTogglePin").addEventListener("click", () => {
+        const inp = document.getElementById("settingPinCode");
+        const showing = inp.type === "text";
+        inp.type = showing ? "password" : "text";
+        document.getElementById("btnTogglePin").textContent = showing ? "Hiện" : "Ẩn";
+    });
+
+    function pushConfig() {
+        const checked = document.querySelector('input[name="securityMode"]:checked');
+        state.config = {
+            ...state.config,
+            securityMode: checked ? parseInt(checked.value, 10) : 1,
+            pinCode: document.getElementById("settingPinCode").value.trim(),
+            unlockDurationSec: Math.max(1, Math.min(10, parseInt(document.getElementById("settingUnlockSec").value, 10) || 3)),
+            dualTimeoutSec: Math.max(5, Math.min(60, parseInt(document.getElementById("settingDualTimeout").value, 10) || 15)),
+            maxWrongAttempts: Math.max(3, Math.min(10, parseInt(document.getElementById("settingMaxWrong").value, 10) || 5)),
+            audioEnabled: document.getElementById("settingAudioEnabled").checked,
+            audioVolume: parseInt(document.getElementById("settingVolume").value, 10)
+        };
+        return sendCmd({ action: "SAVE_CONFIG", config: state.config });
+    }
+
+    document.getElementById("formSettings").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (pushConfig()) showToast("Đã lưu cấu hình bảo mật");
+    });
+
+    document.getElementById("settingAudioEnabled").addEventListener("change", () => {
+        if (pushConfig()) {
+            showToast(state.config.audioEnabled ? "Đã bật âm thanh thông báo" : "Đã tắt âm thanh thông báo");
+        }
+    });
+
+    document.getElementById("settingVolume").addEventListener("input", (e) => {
+        document.getElementById("volumeReadout").textContent = `${e.target.value} / 30`;
+    });
+
+    document.getElementById("settingVolume").addEventListener("change", () => {
+        if (pushConfig()) showToast(`Đã chỉnh âm lượng: ${state.config.audioVolume}/30`);
+    });
+
+    document.querySelectorAll("[data-track]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const track = parseInt(btn.dataset.track, 10);
+            if (sendCmd({ action: "PLAY_TRACK", track })) {
+                showToast(`Đang phát: ${btn.textContent.trim()}`);
+            }
+        });
+    });
+
+    document.getElementById("formWifi").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const ssid = document.getElementById("wifiSsidInput").value.trim();
+        const password = document.getElementById("wifiPassInput").value;
+        if (!ssid) {
+            showToast("Vui lòng nhập tên Wi-Fi (SSID)");
+            return;
+        }
+        if (sendCmd({ action: "SAVE_WIFI", ssid, password })) {
+            showToast("Đã lưu Wi-Fi — Thiết bị đang kết nối lại...");
+            document.getElementById("wifiPassInput").value = "";
+        }
+    });
+}
+
+/* ===================== Bootstrap ===================== */
+document.addEventListener("DOMContentLoaded", () => {
+    initTheme();
+    syncSettingsFormFromState();
+    bindEvents();
+    renderAll();
+    connectWebSocket();
+    setInterval(tickTimers, 250);
+});

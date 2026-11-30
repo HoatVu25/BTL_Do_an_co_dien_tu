@@ -1,95 +1,89 @@
-# HỆ THỐNG CỬA BẢO MẬT ĐA PHƯƠNG THỨC & GIÁM SÁT QUA WEB APP (IoT)
+# HỆ THỐNG KHÓA BẢO MẬT ĐA PHƯƠNG THỨC ESP32-S3 & WEB APP QUẢN LÝ (IoT)
 
 > **Môn học:** Đồ án Cơ Điện Tử — Trường Đại học Công nghệ (VNU - UET)  
 > **Nhóm thực hiện:** Nhóm 13  
 > **Thành viên:**
-> - **Nguyễn Tuấn Sơn** — Phụ trách Firmware ESP32, Web App Dashboard & Triển khai Cloud
-> - **Vũ Hữu Hoạt** — Phụ trách Thiết kế sơ đồ nguyên lý phần cứng, Bo mạch PCB 2 lớp & Cơ khí
+> - **Vũ Hữu Hoạt** — Thiết kế sơ đồ nguyên lý, Bo mạch PCB KiCad 2 lớp & Vỏ hộp 3D
+> - **Nguyễn Tuấn Sơn** — Firmware ESP32-S3 (ESP-IDF), Giao diện Web App & Báo cáo
 
 ---
 
-## 📌 1. Giới Thiệu Đề Tài
+## 1. Giới thiệu hệ thống
 
-Hệ thống khóa cửa thông minh được xây dựng nhằm nâng cao độ an toàn và tiện lợi cho người dùng gia đình hoặc văn phòng. Hệ thống kết hợp nhiều phương thức xác thực sinh trắc học và thẻ từ, đồng thời kết nối Wi-Fi để đồng bộ dữ liệu trạng thái và điều khiển từ xa qua giao diện Web.
+Hệ thống khóa thông minh điều khiển **khóa chốt điện từ LY-03 12VDC** sử dụng vi điều khiển **ESP32-S3-WROOM-1**, tích hợp 3 phương thức xác thực tại chỗ kết hợp phản hồi màn hình LCD, thông báo giọng nói tiếng Việt và quản lý trực tiếp qua Web App nhúng trên ESP32-S3.
 
-### Các tính năng chính:
-- **Xác thực đa phương thức:**
-  - Cảm biến vân tay quang học AS608 (lưu trữ tới 300 mẫu, UART).
-  - Đầu đọc thẻ từ RFID-RC522 (tần số 13.56 MHz, giao thức SPI).
-  - Bàn phím ma trận 4x4 nhập mã PIN bảo mật có nắp che.
-  - Màn hình LCD 16x2 I2C hiển thị thông báo và hướng dẫn thao tác.
-- **Bảo mật 2 lớp (2-Factor Authentication - 2FA):**
-  - Cơ chế an ninh nâng cao yêu cầu đồng thời Thẻ/Vân tay + Mã PIN.
-  - Bộ đếm thời gian an toàn (Timeout 15 giây): Tự động hủy phiên nếu không hoàn thành bước 2.
-  - Cơ chế chống dò mật khẩu (Brute-force): Khóa hệ thống tạm thời khi nhập sai quá 3 lần.
-- **Điều khiển & Giám sát qua Web App:**
-  - Giám sát trạng thái Đóng/Mở cửa thời gian thực.
-  - Xem nhật ký ra vào (Access Logs) lưu vết thời gian và phương thức xác thực.
-  - Nút bấm mở cửa từ xa qua Internet (triển khai trên Vercel Cloud).
-- **Phần cứng bảo vệ an toàn:**
-  - Mạch công suất điều khiển Relay kích hoạt chốt khóa từ 12V.
-  - Sử dụng Diode dập xung ngược (Flyback Diode 1N4007) và Optocoupler bảo vệ vi điều khiển ESP32.
+### Tính năng chính
+- **3 phương thức xác thực tại thiết bị:**
+  - Cảm biến vân tay quang học **AS608** (UART1, 57600 bps — quét chạm tự động, đăng ký 2 bước & xóa mẫu từ Web).
+  - Đầu đọc thẻ từ **RFID RC522** 13.56 MHz (SPI2 — hỗ trợ chế độ học thẻ mới trực tiếp từ Web).
+  - Bàn phím cứng ma trận **4×4** nhập mã PIN (`*` xóa, `#` xác nhận, `C` khóa ngay).
+- **Bảo mật đa lớp (1 lớp & 2FA) + Chống dò mật khẩu:**
+  - 4 chế độ linh hoạt: `1 Lớp`, `2FA: Vân tay + PIN`, `2FA: RFID + PIN`, `2FA: Vân tay + RFID` (timeout 2FA tùy chỉnh 5–60s).
+  - Tự động tạm khóa an ninh 30 giây khi nhập sai quá số lần quy định.
+- **Điều khiển khóa chốt LY-03 12VDC & Phản hồi tại chỗ:**
+  - Kích đóng cắt qua MOSFET **AO3400A** (`GPIO6`) kèm diode dập xung ngược `D1`; giới hạn cứng thời gian giữ mở **≤ 10 giây** (mặc định 3 giây) để bảo vệ cuộn dây LY-03.
+  - Màn hình **LCD 1602 I2C** hiển thị trạng thái và phản chiếu thời gian thực lên Web App.
+  - **DFPlayer Mini (`DFR0299`) + Loa 2415 8Ω 1W** phát 8 thông báo giọng nói tiếng Việt (tùy chỉnh âm lượng `0–30` và bật/tắt từ Web).
+- **Web App nhúng trực tiếp trên ESP32-S3 (Wi-Fi STA + SoftAP + WebSocket `/ws`):**
+  - Giao diện hiện đại hỗ trợ **Dark / Light Mode**, responsive điện thoại & máy tính.
+  - Tự động kết nối Wi-Fi router (đồng bộ giờ Việt Nam GMT+7 qua SNTP), tự phát Wi-Fi dự phòng **`SmartDoor_Nhom13`** (`12345678`, IP `192.168.4.1`) khi chưa có mạng.
+  - Lưu trữ bền vững cấu hình, danh sách vân tay, thẻ RFID và nhật ký lịch sử ra vào trong **NVS Flash**.
 
 ---
 
-## 📂 2. Cấu Trúc Thư Mục Dự Án
+## 2. Cấu trúc thư mục dự án
 
+```text
+├── CODE/smart_key/          # Firmware ESP32-S3 (ESP-IDF v5.3.1)
+│   ├── components/          # Driver thuần C: as608, dfplayer, keypad4x4, lcd1602, rc522
+│   ├── main/                # board_pins.h, app_state.h, storage.c, web_server.c, smart_key.c
+│   ├── partitions.csv       # Phân vùng Flash 4MB (NVS + App 2.5MB)
+│   └── sdkconfig.defaults   # Cấu hình mặc định ESP32-S3 & WebSocket
+├── web/                     # Web App bản chính (nhúng trực tiếp vào Firmware ESP32-S3)
+│   ├── index.html
+│   ├── style.css
+│   └── app.js
+├── audio_dfplayer/          # 8 file giọng nói tiếng Việt MP3 cho thẻ nhớ DFPlayer Mini
+│   ├── mp3/0001.mp3..0008.mp3
+│   └── README.md
+├── Smart_key/               # Thiết kế phần cứng KiCad 10 (Schematic, PCB 2 lớp, Gerber)
+├── mo_hinh_3d/              # Mô hình vỏ hộp in 3D (.STL, .SCAD, bản v5.0)
+├── Document/                # Bộ Datasheet đầy đủ cho toàn bộ linh kiện trên PCB
+├── PROJECT_CONTEXT.md       # Tài liệu tổng hợp kiến trúc & bảng phân chân chuẩn
+└── README.md
 ```
-├── data/                    # Giao diện Web App điều khiển (HTML, CSS, JS)
-│   ├── index.html           # Trang Dashboard giám sát
-│   ├── app.js               # Xử lý logic và API đồng bộ
-│   └── style.css            # Giao diện tối giản hiện đại (Shadcn UI style)
-├── mo_hinh_3d/              # Thiết kế CAD 3D vỏ hộp điều khiển trung tâm (.STL, .SCAD)
-│   ├── HopDieuKhien_ThanDuoi_Base.stl
-│   ├── HopDieuKhien_NapTruoc_Cover.stl
-│   ├── HopDieuKhien_LapRap_Full.stl
-│   ├── ThietKeHop_CuaBaoMat_Nhom13.scad
-│   └── README_3D.md         # Thuyết minh chi tiết kích thước & dung sai lắp ghép
-├── include/                 # Header files cấu hình chân GPIO và thư viện
-├── src/                     # Mã nguồn Firmware vi điều khiển ESP32
-│   └── main.cpp             # Logic điều khiển chính, state machine non-blocking
-├── platformio.ini           # Cấu hình biên dịch PlatformIO cho ESP32 DevKit
-├── vercel.json              # Cấu hình triển khai Web App lên Vercel Cloud
-└── README.md                # Tài liệu tổng quan dự án
+
+---
+
+## 3. Sơ đồ phân chân phần cứng (`ESP32-S3-WROOM-1` — theo `Smart_key.kicad_pcb`)
+
+| Module / Ngoại vi | Header PCB | Giao thức | Chân ESP32-S3 | Nguồn |
+| :--- | :---: | :--- | :--- | :---: |
+| **Khóa chốt LY-03 12VDC** | `J8` / `Q1` (AO3400A) | GPIO Output (Active HIGH) | `GPIO6` | 12V |
+| **DFPlayer Mini + Loa 8Ω** | `U3` (`DFR0299`) / `J7` | UART2 (9600 bps) | `RX=GPIO4`, `TX=GPIO5` | 5V |
+| **LCD 1602 I2C** | `J2` | I2C0 (addr `0x27`) | `SDA=GPIO8`, `SCL=GPIO9` | 5V |
+| **RFID RC522** | `J3` | SPI2 (1 MHz) | `CS=10, MOSI=11, SCK=12, MISO=13, RST=14` | 3.3V |
+| **Vân tay AS608** | `J5` | UART1 (57600 bps) | `RX=GPIO17`, `TX=GPIO18` | 3.3V |
+| **Keypad ma trận 4×4** | `J6` | Matrix GPIO | `Rows: 38, 39, 40, 41` • `Cols: 42, 47, 48, 16` | 3.3V |
+| **Nạp code & Debug** | `J1` | UART0 | `TXD0=GPIO43`, `RXD0=GPIO44` | Ngoài |
+
+---
+
+## 4. Hướng dẫn biên dịch, nạp Firmware & cài âm thanh
+
+### 4.1. Biên dịch và nạp ESP32-S3 (ESP-IDF v5.3.1)
+```powershell
+cd CODE/smart_key
+idf.py set-target esp32s3
+idf.py build
+idf.py -p COMx flash monitor
 ```
+*(Web App trong thư mục `web/` được tự động nhúng vào binary khi build, chỉ cần nạp 1 lần).*
 
----
+### 4.2. Chuẩn bị thẻ nhớ cho DFPlayer Mini
+1. Format thẻ nhớ MicroSD theo chuẩn **FAT32**.
+2. Copy nguyên thư mục `audio_dfplayer/mp3/` (`0001.mp3` → `0008.mp3`) vào thư mục gốc của thẻ nhớ và cắm vào module `U3`.
 
-## 🖨️ 3. Thiết Kế Vỏ Hộp 3D & Cơ Khí (CAD / 3D Printing)
-
-Vỏ hộp điều khiển (Bản v5.0) được thiết kế tham số bằng OpenSCAD và xuất file lưới 3D `.STL` chuẩn in 3D, đã kiểm tra thực tế kích thước linh kiện, mối nối lắp ghép và không gian đấu nối dây:
-- **Kích thước bao phủ:** $136.0 \times 216.0 \times 58.0\text{ mm}$ (Thân dưới sâu $55\text{ mm}$ + Nắp trên mỏng $3.0\text{ mm}$ tiết kiệm nhựa in 3D, có gờ ngàm định vị 4 cạnh + 4 trụ ốc góc M3).
-- **Bố cục lắp ráp & đi dây tối ưu:**
-  - **Hàng 1 (Trên cùng):** Cảm biến vân tay quang học **AS608** ($20.5 \times 55.0 \times 21.0\text{ mm}$) lắp **nằm dọc áp mặt trong nắp** kèm khung kẹp chữ U chừa hở đuôi dây 6 pin JST, và Module **RFID-RC522** ($40 \times 60\text{ mm}$, vách RF $1.5\text{ mm}$, chừa hở hàng chân SPI hướng xuống PCB).
-  - **Hàng 2 (Ở giữa):** Màn hình **LCD 16×2 I2C** đục hở cửa sổ $72.0 \times 27.0\text{ mm}$, **4 trụ vít M3** tâm $75.0 \times 31.0\text{ mm}$ cao $5.5\text{ mm}$ để khung bezel $8.5\text{ mm}$ nhô vừa phẳng mặt nắp, dư $25\text{ mm}$ bên trái cắm 4 dây Dupont I2C.
-  - **Hàng 3 (Dưới cùng):** Bàn phím cứng ma trận **4×4** ($65 \times 64\text{ mm}$ + đuôi PCB xanh 8 chân dài $8.5\text{ mm}$) lắp áp từ **mặt trong ép ra** qua cửa sổ $60.2 \times 59.2\text{ mm}$, che kín hoàn toàn đuôi mạch xanh bên trong và dư $14.5\text{ mm}$ phía dưới cắm dây bus.
-  - **Đáy hộp:** Mạch in trung tâm **PCB $100 \times 100\text{ mm}$** (4 trụ M3 tâm $92 \times 92\text{ mm}$ + 4 gờ L góc), dư $15\text{ mm}$ hai bên hông và khoang trống giữa hộp $10 \sim 24\text{ mm}$ để đấu nối toàn bộ dây từ PCB lên nắp mà không cấn khi đóng nắp.
-- Chi tiết xem tại: [`mo_hinh_3d/README_3D.md`](mo_hinh_3d/README_3D.md)
-
----
-
-## 🛠️ 4. Sơ Đồ Kết Nối Phần Cứng (ESP32 30-Pin)
-
-| Linh kiện / Module | Giao thức / Loại tín hiệu | Chân ESP32 tương ứng | Ghi chú |
-| :--- | :--- | :--- | :--- |
-| **Vân tay AS608** | UART (HardwareSerial) | TX ➔ GPIO 16, RX ➔ GPIO 17 | Tốc độ Baud 57600 |
-| **RFID RC522** | SPI Bus | SCK: 18, MISO: 19, MOSI: 23, SDA: 5, RST: 22 | Nguồn cấp 3.3V chuẩn |
-| **Màn hình LCD 16x2** | I2C | SDA: GPIO 21, SCL: GPIO 22 | Địa chỉ I2C `0x27` qua module PCF8574 |
-| **Relay Khóa 12V** | Digital Output | Signal: GPIO 4 | Kèm Diode 1N4007 dập xung ngược |
-| **Bàn phím 4x4** | Matrix Scanning | GPIO 13, 12, 14, 27, 26, 25, 33, 32 | Quét ma trận hàng - cột |
-
----
-
-## 🚀 5. Hướng Dẫn Nạp Code & Chạy Thử Nghiệm
-
-### Nạp Firmware cho ESP32:
-1. Cài đặt tiện ích mở rộng [PlatformIO IDE](https://platformio.org/) trên VS Code.
-2. Mở thư mục gốc của dự án.
-3. Kết nối ESP32 qua cáp Micro-USB và nhấn nút **Upload** (`Ctrl + Alt + U`).
-
----
-
-## 🌐 6. Web App Trực Tuyến
-
-Giao diện Web App điều khiển và mô phỏng đã được triển khai tại:  
-👉 **[https://smartdoor-nhom13-data.vercel.app](https://smartdoor-nhom13-data.vercel.app)**
+### 4.3. Truy cập Web App quản lý
+- Lần đầu khởi động: kết nối Wi-Fi **`SmartDoor_Nhom13`** (mật khẩu `12345678`) và mở trình duyệt tại **`http://192.168.4.1`**.
+- Có thể vào tab **Cấu hình → Kết nối Wi-Fi** để kết nối thiết bị vào Wi-Fi nội bộ nhà/phòng lab.

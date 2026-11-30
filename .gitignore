@@ -1,4 +1,18 @@
+# Build & IDE artifacts
+CODE/smart_key/build/
+CODE/smart_key/sdkconfig
+CODE/smart_key/sdkconfig.old
+build/
 .pio/
 .vscode/
-build/
 *.bak
+
+# KiCad lock & local history files
+*.lck
+~*.lck
+Smart_key/.history/
+Smart_key/fp-info-cache
+
+# OS files
+.DS_Store
+Thumbs.db

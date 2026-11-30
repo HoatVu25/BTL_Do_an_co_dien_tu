@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartDoor S3 — Hệ Thống Khóa Thông Minh</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="bg-mesh" aria-hidden="true"></div>
+
+    <!-- Top Operations Bar -->
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9 12l2 2 4-4"/>
+                    </svg>
+                </div>
+                <div class="brand-info">
+                    <h1>SmartDoor <span class="brand-chip">S3</span></h1>
+                    <p>Hệ thống khóa thông minh • Nhóm 13</p>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <div class="status-cluster" role="status" aria-atomic="true">
+                    <span id="connDot" class="pulse-dot offline" aria-hidden="true"></span>
+                    <span id="connLabel" class="conn-label">Đang kết nối...</span>
+                </div>
+
+                <button id="btnThemeToggle" class="btn btn-icon" type="button" aria-label="Chuyển giao diện sáng/tối" title="Chuyển sáng / tối">
+                    <svg id="iconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                    <svg id="iconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="shell">
+        <!-- Segmented Navigation Bar -->
+        <div class="nav-row">
+            <nav class="tab-nav" role="tablist" aria-label="Điều hướng hệ thống">
+                <button class="tab-btn active" role="tab" aria-selected="true" data-tab="tab-overview" type="button">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                    <span>Tổng quan</span>
+                </button>
+                <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-logs" type="button">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span>Nhật ký</span>
+                    <span id="logCountBadge" class="pill-count">0</span>
+                </button>
+                <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-users" type="button">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <span>Vân tay &amp; RFID</span>
+                </button>
+                <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-settings" type="button">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <span>Cấu hình</span>
+                </button>
+            </nav>
+
+            <div class="alert-slot" role="status" aria-atomic="true">
+                <span id="systemAlertBadge" class="badge badge-slate">
+                    <span class="badge-dot"></span>
+                    <span>Đang đồng bộ...</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- ==================== TAB 1: TỔNG QUAN ==================== -->
+        <section id="tab-overview" class="tab-panel active" role="tabpanel">
+            <div class="kpi-grid">
+                <article class="glass-card kpi-card">
+                    <div class="kpi-head">
+                        <span>Trạng thái khóa</span>
+                        <span class="kpi-icon kpi-icon-emerald" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </span>
+                    </div>
+                    <div id="kpiDoorState" class="kpi-value">Đang khóa</div>
+                    <div id="kpiSecMode" class="kpi-sub">Chế độ: 1 lớp (Linh hoạt)</div>
+                </article>
+
+                <article class="glass-card kpi-card">
+                    <div class="kpi-head">
+                        <span>Truy cập hợp lệ</span>
+                        <span class="kpi-icon kpi-icon-sky" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        </span>
+                    </div>
+                    <div id="kpiValidCount" class="kpi-value mono">0</div>
+                    <div class="kpi-sub">Lượt mở khóa thành công</div>
+                </article>
+
+                <article class="glass-card kpi-card">
+                    <div class="kpi-head">
+                        <span>Cảnh báo sai</span>
+                        <span class="kpi-icon kpi-icon-rose" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        </span>
+                    </div>
+                    <div id="kpiInvalidCount" class="kpi-value mono">0</div>
+                    <div id="kpiWrongStreak" class="kpi-sub">Sai liên tiếp: 0 / 5</div>
+                </article>
+
+                <article class="glass-card kpi-card">
+                    <div class="kpi-head">
+                        <span>Định danh &amp; Âm thanh</span>
+                        <span class="kpi-icon kpi-icon-amber" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                        </span>
+                    </div>
+                    <div class="kpi-value kpi-value-sm"><span id="kpiFpCount">0</span> Vân tay • <span id="kpiRfidCount">0</span> Thẻ</div>
+                    <div id="kpiAudioInfo" class="kpi-sub">Âm thanh: Bật (22/30)</div>
+                </article>
+            </div>
+
+            <div class="ops-grid">
+                <article class="glass-card control-card">
+                    <div class="card-head">
+                        <h2>Điều khiển khóa chốt</h2>
+                    </div>
+
+                    <div class="lock-stage">
+                        <div id="lockOrbit" class="lock-orbit is-locked">
+                            <svg class="progress-ring" viewBox="0 0 140 140" aria-hidden="true">
+                                <circle class="ring-track" cx="70" cy="70" r="62"/>
+                                <circle id="ringProgress" class="ring-fill" cx="70" cy="70" r="62"/>
+                            </svg>
+                            <div class="lock-core">
+                                <span id="lockGlyph" class="lock-glyph" aria-hidden="true">
+                                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="lock-status-copy">
+                            <h3 id="doorStateHeadline">CHỐT ĐANG KHÓA</h3>
+                            <p id="doorStateDesc">Chốt khóa đang ở trạng thái an toàn</p>
+                        </div>
+
+                        <div id="dualBanner" class="dual-banner" hidden>
+                            <span class="badge-dot amber"></span>
+                            <span id="dualBannerText">Đang chờ xác thực lớp 2...</span>
+                        </div>
+
+                        <div class="lock-cta-group">
+                            <button id="btnRemoteUnlock" class="btn btn-primary btn-lg" type="button">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+                                <span>Mở khóa từ xa</span>
+                            </button>
+                            <button id="btnForceLock" class="btn btn-danger btn-lg" type="button" hidden>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                <span>Khóa ngay lập tức</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="event-strip">
+                        <div class="event-strip-label">Sự kiện mới nhất</div>
+                        <div class="event-strip-row">
+                            <span id="lastEventSummary" class="event-strip-title">Đang chờ dữ liệu từ thiết bị</span>
+                            <span id="lastEventTime" class="mono-muted">—</span>
+                        </div>
+                    </div>
+                </article>
+
+                <div class="right-stack">
+                    <article class="glass-card lcd-card">
+                        <div class="card-head">
+                            <h2>Màn hình hiển thị</h2>
+                        </div>
+
+                        <div class="lcd-bezel" aria-label="Màn hình hiển thị trực tiếp">
+                            <div class="lcd-glass">
+                                <div id="lcdLine1" class="lcd-row"> SMART DOOR S3  </div>
+                                <div id="lcdLine2" class="lcd-row">TRANG THAI: KHOA</div>
+                            </div>
+                        </div>
+
+                        <div class="hw-health-bar" id="hwHealthBar">
+                            <span class="hw-chip" data-hw="lcd"><span class="dot"></span>Màn hình</span>
+                            <span class="hw-chip" data-hw="rc522"><span class="dot"></span>Đầu đọc thẻ</span>
+                            <span class="hw-chip" data-hw="as608"><span class="dot"></span>Vân tay</span>
+                            <span class="hw-chip" data-hw="dfplayer"><span class="dot"></span>Âm thanh</span>
+                            <span class="hw-chip" data-hw="keypad"><span class="dot"></span>Bàn phím</span>
+                        </div>
+                    </article>
+
+                    <article class="glass-card recent-card">
+                        <div class="card-head">
+                            <h2>Hoạt động gần đây</h2>
+                            <button class="btn-link" type="button" data-jump="tab-logs">Xem tất cả &rarr;</button>
+                        </div>
+
+                        <div class="table-scroll">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Thời gian</th>
+                                        <th>Phương thức</th>
+                                        <th>Chi tiết</th>
+                                        <th>Kết quả</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recentLogsBody"></tbody>
+                            </table>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: NHẬT KÝ RA VÀO ==================== -->
+        <section id="tab-logs" class="tab-panel" role="tabpanel" hidden>
+            <article class="glass-card">
+                <div class="card-head card-head-wrap">
+                    <h2>Nhật ký lịch sử ra vào</h2>
+                    <div class="toolbar">
+                        <input id="logSearchInput" class="input input-sm" type="search" placeholder="Tìm người dùng, mã thẻ..." aria-label="Tìm trong nhật ký">
+                        <select id="filterMethod" class="input input-sm" aria-label="Lọc theo phương thức">
+                            <option value="ALL">Mọi phương thức</option>
+                            <option value="FINGERPRINT">Vân tay</option>
+                            <option value="RFID">Thẻ RFID</option>
+                            <option value="KEYPAD">Bàn phím PIN</option>
+                            <option value="2FA">Bảo mật 2 lớp</option>
+                            <option value="WEB">Mở từ Web</option>
+                        </select>
+                        <select id="filterStatus" class="input input-sm" aria-label="Lọc theo kết quả">
+                            <option value="ALL">Mọi kết quả</option>
+                            <option value="VALID">Hợp lệ</option>
+                            <option value="INVALID">Từ chối</option>
+                        </select>
+                        <button id="btnExportCsv" class="btn btn-outline btn-sm" type="button">Xuất CSV</button>
+                        <button id="btnClearLogs" class="btn btn-danger-soft btn-sm" type="button">Xóa nhật ký</button>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Thời gian</th>
+                                <th>Phương thức</th>
+                                <th>Người dùng / Chi tiết</th>
+                                <th>Kết quả</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fullLogsBody"></tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+
+        <!-- ==================== TAB 3: VÂN TAY & THẺ RFID ==================== -->
+        <section id="tab-users" class="tab-panel" role="tabpanel" hidden>
+            <div class="split-grid">
+                <article class="glass-card">
+                    <div class="card-head">
+                        <h2>Quản lý vân tay</h2>
+                    </div>
+
+                    <form id="formAddFingerprint" class="form-stack">
+                        <div class="form-row-2">
+                            <div class="field">
+                                <label for="fpIdInput">ID Vân tay (1–162)</label>
+                                <input id="fpIdInput" class="input mono" type="number" min="1" max="162" value="1" required>
+                            </div>
+                            <div class="field">
+                                <label for="fpNameInput">Tên người dùng</label>
+                                <input id="fpNameInput" class="input" type="text" maxlength="32" placeholder="VD: Nguyễn Văn A" required>
+                            </div>
+                        </div>
+
+                        <div id="fpEnrollBox" class="enroll-status" hidden role="status" aria-live="polite">
+                            <span class="spinner" aria-hidden="true"></span>
+                            <span id="fpEnrollText">Đang chờ đặt ngón tay lên cảm biến...</span>
+                        </div>
+
+                        <button id="btnEnrollFp" class="btn btn-primary" type="submit">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
+                            <span>Đăng ký vân tay mới</span>
+                        </button>
+                    </form>
+
+                    <div class="list-divider"></div>
+                    <div id="fpListContainer" class="entity-list"></div>
+                </article>
+
+                <article class="glass-card">
+                    <div class="card-head">
+                        <h2>Quản lý thẻ từ RFID</h2>
+                    </div>
+
+                    <form id="formAddRfid" class="form-stack">
+                        <div class="field">
+                            <label for="rfidUidInput">Mã thẻ (UID)</label>
+                            <div class="input-with-btn">
+                                <input id="rfidUidInput" class="input mono" type="text" placeholder="VD: A3:4F:8B:12" required>
+                                <button id="btnScanRfidLearn" class="btn btn-outline" type="button">Quét thẻ</button>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label for="rfidNameInput">Tên chủ thẻ</label>
+                            <input id="rfidNameInput" class="input" type="text" maxlength="32" placeholder="VD: Thẻ thành viên" required>
+                        </div>
+
+                        <button class="btn btn-primary" type="submit">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                            <span>Lưu thẻ RFID</span>
+                        </button>
+                    </form>
+
+                    <div class="list-divider"></div>
+                    <div id="rfidListContainer" class="entity-list"></div>
+                </article>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: CẤU HÌNH HỆ THỐNG ==================== -->
+        <section id="tab-settings" class="tab-panel" role="tabpanel" hidden>
+            <div class="split-grid">
+                <article class="glass-card">
+                    <div class="card-head">
+                        <h2>Bảo mật &amp; Chốt khóa</h2>
+                    </div>
+
+                    <form id="formSettings" class="form-stack">
+                        <div class="field">
+                            <label>Chế độ xác thực</label>
+                            <div class="mode-cards" id="secModeGroup" role="radiogroup" aria-label="Chế độ bảo mật">
+                                <label class="mode-option">
+                                    <input type="radio" name="securityMode" value="1" checked>
+                                    <span class="mode-title">1 Lớp (Linh hoạt)</span>
+                                    <span class="mode-desc">Vân tay, thẻ từ hoặc mã PIN</span>
+                                </label>
+                                <label class="mode-option">
+                                    <input type="radio" name="securityMode" value="2">
+                                    <span class="mode-title">2FA: Vân tay + PIN</span>
+                                    <span class="mode-desc">Quét vân tay trước, nhập PIN sau</span>
+                                </label>
+                                <label class="mode-option">
+                                    <input type="radio" name="securityMode" value="3">
+                                    <span class="mode-title">2FA: RFID + PIN</span>
+                                    <span class="mode-desc">Quét thẻ trước, nhập PIN sau</span>
+                                </label>
+                                <label class="mode-option">
+                                    <input type="radio" name="securityMode" value="4">
+                                    <span class="mode-title">2FA: Vân tay + RFID</span>
+                                    <span class="mode-desc">Kết hợp vân tay và thẻ từ</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label for="settingPinCode">Mã PIN (4–8 chữ số)</label>
+                            <div class="input-with-btn">
+                                <input id="settingPinCode" class="input mono" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" value="123456" required>
+                                <button id="btnTogglePin" class="btn btn-outline" type="button">Hiện</button>
+                            </div>
+                        </div>
+
+                        <div class="form-row-3">
+                            <div class="field">
+                                <label for="settingUnlockSec">Giữ mở (1–10s)</label>
+                                <input id="settingUnlockSec" class="input mono" type="number" min="1" max="10" value="3" required>
+                            </div>
+                            <div class="field">
+                                <label for="settingDualTimeout">Chờ 2FA (giây)</label>
+                                <input id="settingDualTimeout" class="input mono" type="number" min="5" max="60" value="15" required>
+                            </div>
+                            <div class="field">
+                                <label for="settingMaxWrong">Sai tối đa</label>
+                                <input id="settingMaxWrong" class="input mono" type="number" min="3" max="10" value="5" required>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary" type="submit">Lưu cấu hình bảo mật</button>
+                    </form>
+                </article>
+
+                <div class="right-stack">
+                    <article class="glass-card">
+                        <div class="card-head">
+                            <h2>Âm thanh thông báo</h2>
+                            <label class="switch" aria-label="Bật hoặc tắt âm thanh thông báo">
+                                <input id="settingAudioEnabled" type="checkbox" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="form-stack">
+                            <div class="field">
+                                <div class="field-inline-label">
+                                    <label for="settingVolume">Âm lượng loa</label>
+                                    <span id="volumeReadout" class="mono-pill">22 / 30</span>
+                                </div>
+                                <input id="settingVolume" class="range-input" type="range" min="0" max="30" value="22">
+                            </div>
+
+                            <div class="field">
+                                <label>Phát thử thông báo</label>
+                                <div class="track-grid">
+                                    <button class="btn btn-outline btn-xs" type="button" data-track="1">Mở khóa thành công</button>
+                                    <button class="btn btn-outline btn-xs" type="button" data-track="2">Xác thực không hợp lệ</button>
+                                    <button class="btn btn-outline btn-xs" type="button" data-track="3">Cảnh báo tạm khóa</button>
+                                    <button class="btn btn-outline btn-xs" type="button" data-track="4">Đã khóa an toàn</button>
+                                    <button class="btn btn-outline btn-xs" type="button" data-track="5">Xác thực 2FA bước 1</button>
+                                    <button class="btn btn-outline btn-xs" type="button" data-track="6">Hết giờ xác thực 2FA</button>
+                                    <button class="btn btn-outline btn-xs" type="button" data-track="7">Hệ thống sẵn sàng</button>
+                                    <button class="btn btn-outline btn-xs" type="button" data-track="8">Đăng ký thành công</button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="glass-card">
+                        <div class="card-head">
+                            <div>
+                                <h2>Kết nối Wi-Fi</h2>
+                                <p class="card-desc">Nếu mất mạng, thiết bị tự phát Wi-Fi <code class="mono-inline">SmartDoor_Nhom13</code></p>
+                            </div>
+                        </div>
+
+                        <form id="formWifi" class="form-stack">
+                            <div class="form-row-2">
+                                <div class="field">
+                                    <label for="wifiSsidInput">Tên Wi-Fi (SSID)</label>
+                                    <input id="wifiSsidInput" class="input" type="text" maxlength="32" placeholder="Nhập tên Wi-Fi 2.4GHz">
+                                </div>
+                                <div class="field">
+                                    <label for="wifiPassInput">Mật khẩu Wi-Fi</label>
+                                    <input id="wifiPassInput" class="input" type="password" maxlength="64" placeholder="Để trống nếu giữ nguyên">
+                                </div>
+                            </div>
+                            <button class="btn btn-outline" type="submit">Lưu Wi-Fi &amp; Kết nối lại</button>
+                        </form>
+                    </article>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Accessible Confirmation Dialog -->
+    <div id="confirmBackdrop" class="modal-backdrop" hidden>
+        <div class="modal-card glass-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+            <h3 id="confirmTitle">Xác nhận thao tác</h3>
+            <p id="confirmMessage" class="card-desc">Bạn có chắc chắn muốn thực hiện thao tác này?</p>
+            <div class="modal-actions">
+                <button id="confirmCancel" class="btn btn-outline" type="button">Hủy bỏ</button>
+                <button id="confirmOk" class="btn btn-danger" type="button">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Stack -->
+    <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
