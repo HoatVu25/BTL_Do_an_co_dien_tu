@@ -16,3 +16,7 @@ Smart_key/fp-info-cache
 # OS files
 .DS_Store
 Thumbs.db
+
+CODE/hardware_test/build/
+CODE/hardware_test/sdkconfig
+CODE/hardware_test/sdkconfig.old
