@@ -39,7 +39,7 @@ bool quick_check_lcd(uint8_t *found_addr)
 static esp_err_t lcd_write_nibble(i2c_master_dev_handle_t dev, uint8_t nibble, bool rs, bool bl)
 {
     const uint8_t base = (uint8_t)((nibble & 0xF0U) | (bl ? 0x08U : 0U) | (rs ? 0x01U : 0U));
-    const uint8_t seq[2] = { (uint8_t)(base | 0x04U), base };
+    const uint8_t seq[3] = { base, (uint8_t)(base | 0x04U), base };
     return i2c_master_transmit(dev, seq, sizeof(seq), 100);
 }
 
@@ -102,17 +102,17 @@ void run_test_lcd(void)
         return;
     }
 
-    /* Khoi tao 4-bit HD44780 qua PCF8574 */
+    /* Khoi tao 4-bit HD44780 qua PCF8574 (dung esp_rom_delay_us vi FREERTOS_HZ=100) */
     vTaskDelay(pdMS_TO_TICKS(50));
-    lcd_write_nibble(dev, 0x30U, false, true); vTaskDelay(pdMS_TO_TICKS(5));
-    lcd_write_nibble(dev, 0x30U, false, true); esp_rom_delay_us(150);
+    lcd_write_nibble(dev, 0x30U, false, true); esp_rom_delay_us(5000);
+    lcd_write_nibble(dev, 0x30U, false, true); esp_rom_delay_us(200);
     lcd_write_nibble(dev, 0x30U, false, true);
     lcd_write_nibble(dev, 0x20U, false, true);
     lcd_send(dev, 0x28U, false, true);
     lcd_send(dev, 0x0CU, false, true);
     lcd_send(dev, 0x06U, false, true);
     lcd_send(dev, 0x01U, false, true);
-    vTaskDelay(pdMS_TO_TICKS(3));
+    esp_rom_delay_us(2000);
 
     printf("[LCD] Da khoi tao LCD tai 0x%02X! Hay nhin man hinh & van bien tro tuong phan neu mo.\n", lcd_addr);
     printf("      Nhan [b] bat/tat den nen | Nhan [q] quay lai Menu.\n");

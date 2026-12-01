@@ -65,6 +65,9 @@ static esp_err_t ensure_rc522_spi(uint8_t *out_ver)
     if (out_ver) *out_ver = ver;
     if (ver == 0x00U || ver == 0xFFU) return ESP_ERR_NOT_FOUND;
 
+    rc522_wr(0x12U, 0x00U); /* TxModeReg: 106 kbps, CRC off */
+    rc522_wr(0x13U, 0x00U); /* RxModeReg: 106 kbps, CRC off */
+    rc522_wr(0x24U, 0x26U); /* ModWidthReg */
     rc522_wr(0x2AU, 0x8DU);
     rc522_wr(0x2BU, 0x3EU);
     rc522_wr(0x2DU, 0x1EU);
@@ -81,27 +84,33 @@ bool quick_check_rc522(uint8_t *version)
     return ensure_rc522_spi(version) == ESP_OK;
 }
 
-static bool rc522_comm(uint8_t cmd, const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_cap, size_t *rx_len)
+static bool rc522_comm(uint8_t cmd, const uint8_t *tx, size_t tx_len, uint8_t bit_framing,
+                       uint8_t *rx, size_t rx_cap, size_t *rx_len)
 {
-    rc522_wr(0x01U, 0x00U);
-    rc522_wr(0x0DU, 0x00U);
-    rc522_wr(0x0AU, 0x80U);
+    *rx_len = 0;
+    rc522_wr(0x01U, 0x00U); /* Idle */
+    rc522_wr(0x04U, 0x7FU); /* Clear all ComIrqReg flags */
+    rc522_wr(0x0AU, 0x80U); /* Flush FIFO */
     for (size_t i = 0; i < tx_len; i++) rc522_wr(0x09U, tx[i]);
+    rc522_wr(0x0DU, bit_framing);
     rc522_wr(0x01U, cmd);
-    if (cmd == 0x0CU) rc522_wr(0x0DU, 0x80U);
+    if (cmd == 0x0CU) rc522_wr(0x0DU, (uint8_t)(bit_framing | 0x80U)); /* StartSend + keep TxLastBits */
 
     uint8_t irq = 0;
-    for (int i = 0; i < 200; i++) {
+    for (int i = 0; i < 300; i++) {
         if (rc522_rd(0x04U, &irq) != ESP_OK || (irq & 0x31U) != 0) break;
         esp_rom_delay_us(100);
     }
+    rc522_wr(0x0DU, bit_framing); /* Clear StartSend */
     if ((irq & 0x30U) == 0) return false;
 
     uint8_t err = 0;
     if (rc522_rd(0x06U, &err) != ESP_OK || (err & 0x1BU) != 0) return false;
 
     uint8_t lvl = 0;
-    if (rc522_rd(0x0AU, &lvl) != ESP_OK || lvl > rx_cap) return false;
+    if (rc522_rd(0x0AU, &lvl) != ESP_OK) return false;
+    lvl &= 0x7FU;
+    if (lvl > rx_cap) return false;
     for (size_t i = 0; i < lvl; i++) rc522_rd(0x09U, &rx[i]);
     *rx_len = lvl;
     return true;
@@ -114,11 +123,10 @@ static bool rc522_read_uid4(uint8_t uid[4])
     uint8_t rx[5];
     size_t len = 0;
 
-    rc522_wr(0x0DU, 0x07U);
-    if (!rc522_comm(0x0CU, req, 1, rx, sizeof(rx), &len) || len != 2) return false;
+    if (!rc522_comm(0x0CU, req, 1, 0x07U, rx, sizeof(rx), &len) || len != 2) return false;
 
-    rc522_wr(0x0DU, 0x00U);
-    if (!rc522_comm(0x0CU, anticoll, 2, rx, sizeof(rx), &len) || len != 5) return false;
+    rc522_wr(0x0EU, 0x00U); /* Clear ValuesAfterColl */
+    if (!rc522_comm(0x0CU, anticoll, 2, 0x00U, rx, sizeof(rx), &len) || len != 5) return false;
 
     if ((uint8_t)(rx[0] ^ rx[1] ^ rx[2] ^ rx[3]) != rx[4]) return false;
     memcpy(uid, rx, 4);

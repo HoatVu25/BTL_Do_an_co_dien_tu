@@ -85,6 +85,9 @@ esp_err_t rc522_init(gpio_num_t cs_pin, gpio_num_t mosi_pin, gpio_num_t sck_pin,
         return ESP_ERR_NOT_FOUND;
     }
 
+    rc522_write_reg(0x12U, 0x00U); // TxModeReg: 106 kbps, CRC off
+    rc522_write_reg(0x13U, 0x00U); // RxModeReg: 106 kbps, CRC off
+    rc522_write_reg(0x24U, 0x26U); // ModWidthReg
     rc522_write_reg(0x2AU, 0x8DU);
     rc522_write_reg(0x2BU, 0x3EU);
     rc522_write_reg(0x2DU, 0x1EU);
@@ -109,31 +112,35 @@ bool rc522_is_ready(void)
 }
 
 static esp_err_t rc522_communicate(uint8_t cmd, const uint8_t *tx_data, size_t tx_len,
+                                   uint8_t bit_framing,
                                    uint8_t *rx_data, size_t rx_cap, size_t *rx_len)
 {
-    rc522_write_reg(0x01U, 0x00U);
-    rc522_write_reg(0x0DU, 0x00U);
-    rc522_write_reg(0x0AU, 0x80U);
+    *rx_len = 0;
+    rc522_write_reg(0x01U, 0x00U); // Idle
+    rc522_write_reg(0x04U, 0x7FU); // Clear all ComIrqReg flags
+    rc522_write_reg(0x0AU, 0x80U); // Flush FIFO
 
     for (size_t i = 0; i < tx_len; i++)
     {
         rc522_write_reg(0x09U, tx_data[i]);
     }
+    rc522_write_reg(0x0DU, bit_framing);
     rc522_write_reg(0x01U, cmd);
     if (cmd == 0x0CU)
     {
-        rc522_write_reg(0x0DU, 0x80U);
+        rc522_write_reg(0x0DU, (uint8_t)(bit_framing | 0x80U)); // StartSend + keep TxLastBits
     }
 
     uint8_t irq = 0;
-    for (int poll = 0; poll < 200; poll++)
+    for (int poll = 0; poll < 300; poll++)
     {
-        if (rc522_read_reg(0x04U, &irq) != ESP_OK || (irq & 0x30U) != 0 || (irq & 0x01U) != 0)
+        if (rc522_read_reg(0x04U, &irq) != ESP_OK || (irq & 0x31U) != 0)
         {
             break;
         }
         esp_rom_delay_us(100);
     }
+    rc522_write_reg(0x0DU, bit_framing); // Clear StartSend
 
     if ((irq & 0x30U) == 0)
         return ESP_ERR_NOT_FOUND;
@@ -145,7 +152,12 @@ static esp_err_t rc522_communicate(uint8_t cmd, const uint8_t *tx_data, size_t t
     }
 
     uint8_t fifo_lvl = 0;
-    if (rc522_read_reg(0x0AU, &fifo_lvl) != ESP_OK || fifo_lvl > rx_cap)
+    if (rc522_read_reg(0x0AU, &fifo_lvl) != ESP_OK)
+    {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    fifo_lvl &= 0x7FU;
+    if (fifo_lvl > rx_cap)
     {
         return ESP_ERR_INVALID_SIZE;
     }
@@ -165,15 +177,14 @@ bool rc522_read_uid(uint8_t uid[4])
     uint8_t rx[5];
     size_t rx_len = 0;
 
-    if (rc522_write_reg(0x0DU, 0x07U) != ESP_OK ||
-        rc522_communicate(0x0CU, req, sizeof(req), rx, sizeof(rx), &rx_len) != ESP_OK ||
+    if (rc522_communicate(0x0CU, req, sizeof(req), 0x07U, rx, sizeof(rx), &rx_len) != ESP_OK ||
         rx_len != 2)
     {
         return false;
     }
 
-    if (rc522_write_reg(0x0DU, 0x00U) != ESP_OK ||
-        rc522_communicate(0x0CU, anticoll, sizeof(anticoll), rx, sizeof(rx), &rx_len) != ESP_OK ||
+    rc522_write_reg(0x0EU, 0x00U); // Clear ValuesAfterColl before anticollision
+    if (rc522_communicate(0x0CU, anticoll, sizeof(anticoll), 0x00U, rx, sizeof(rx), &rx_len) != ESP_OK ||
         rx_len != sizeof(rx))
     {
         return false;

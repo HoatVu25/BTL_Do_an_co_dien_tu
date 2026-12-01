@@ -54,30 +54,56 @@ esp_err_t keypad4x4_init(const gpio_num_t row_pins[4], const gpio_num_t col_pins
     return ESP_OK;
 }
 
-char keypad4x4_get_key(void)
+static char scan_matrix(int *out_row, int *out_col)
 {
-    static bool key_latched = false;
-    char key = '\0';
-
-    for (int r = 0; r < 4 && key == '\0'; r++) {
+    for (int r = 0; r < 4; r++) {
         gpio_set_level(rows[r], 0);
-        esp_rom_delay_us(1000);
+        esp_rom_delay_us(200);
         for (int c = 0; c < 4; c++) {
             if (gpio_get_level(cols[c]) == 0) {
-                key = keymap[r][c];
-                break;
+                gpio_set_level(rows[r], 1);
+                if (out_row) *out_row = r;
+                if (out_col) *out_col = c;
+                return keymap[r][c];
             }
         }
         gpio_set_level(rows[r], 1);
     }
+    return '\0';
+}
+
+char keypad4x4_get_key_pos(int *row, int *col)
+{
+    static bool key_latched = false;
+    static int release_cnt = 0;
+    int r = -1, c = -1;
+    char key = scan_matrix(&r, &c);
 
     if (key == '\0') {
-        key_latched = false;
+        if (++release_cnt >= 2) {
+            key_latched = false;
+        }
         return '\0';
     }
+    release_cnt = 0;
     if (key_latched) {
         return '\0';
     }
+
+    /* Chống dội phím cơ học 15ms */
+    esp_rom_delay_us(15000);
+    int r2 = -1, c2 = -1;
+    if (scan_matrix(&r2, &c2) != key) {
+        return '\0';
+    }
+
     key_latched = true;
+    if (row) *row = r;
+    if (col) *col = c;
     return key;
+}
+
+char keypad4x4_get_key(void)
+{
+    return keypad4x4_get_key_pos(NULL, NULL);
 }

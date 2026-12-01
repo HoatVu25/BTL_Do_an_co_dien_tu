@@ -20,6 +20,7 @@ static void df_send(uint8_t cmd, uint16_t param)
     pkt[7] = (uint8_t)(chk >> 8);
     pkt[8] = (uint8_t)(chk & 0xFF);
     uart_write_bytes(DF_UART, pkt, sizeof(pkt));
+    vTaskDelay(pdMS_TO_TICKS(100));
 }
 
 static void ensure_df_uart(void)
@@ -37,15 +38,14 @@ static void ensure_df_uart(void)
     uart_param_config(DF_UART, &cfg);
     uart_set_pin(DF_UART, TEST_DFPLAYER_TX_GPIO, TEST_DFPLAYER_RX_GPIO, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     s_df_inited = true;
-    vTaskDelay(pdMS_TO_TICKS(500));
+    vTaskDelay(pdMS_TO_TICKS(1000));
     df_send(0x09, 0x0002); /* Chon TF/SD Card */
-    vTaskDelay(pdMS_TO_TICKS(150));
 }
 
 void run_test_dfplayer(void)
 {
     ensure_df_uart();
-    int vol = 22;
+    int vol = 25;
     df_send(0x06, (uint16_t)vol);
 
     printf("\n================ [6] TEST DFPLAYER MINI + LOA 8 OHM ================\n");

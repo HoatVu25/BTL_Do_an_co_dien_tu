@@ -11,6 +11,7 @@ extern "C" {
 
 esp_err_t keypad4x4_init(const gpio_num_t row_pins[4], const gpio_num_t col_pins[4]);
 char keypad4x4_get_key(void);
+char keypad4x4_get_key_pos(int *row, int *col);
 
 #ifdef __cplusplus
 }

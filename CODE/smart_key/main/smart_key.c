@@ -32,6 +32,7 @@ static int64_t s_feedback_until  = 0;
 
 static bool    s_prev_uid_valid  = false;
 static uint8_t s_prev_uid[4];
+static int     s_rfid_miss_count = 0;
 static bool    s_prev_fp_present = false;
 
 static void lock_gpio_init(void)
@@ -71,6 +72,15 @@ void smart_door_update_lcd(const char *line1, const char *line2)
 
     lcd1602_show(g_state.lcd1, g_state.lcd2);
     web_broadcast_lcd(g_state.lcd1, g_state.lcd2);
+}
+
+void smart_door_flash_lcd(const char *line1, const char *line2, uint32_t duration_ms)
+{
+    smart_door_update_lcd(line1, line2);
+    xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+    s_feedback_active = true;
+    s_feedback_until  = app_now_ms() + (int64_t)duration_ms;
+    xSemaphoreGiveRecursive(g_state.mutex);
 }
 
 void smart_door_set_lock(bool unlock, bool play_lock_sound)
@@ -152,10 +162,17 @@ void smart_door_record_access(const char *method, const char *user, bool valid,
         smart_door_play_audio(TRACK_ACCESS_DENIED);
     }
 
+    char lcd1_snap[20], lcd2_snap[20];
+    xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
     s_feedback_active = true;
     s_feedback_until  = app_now_ms() + FEEDBACK_TIME_MS;
+    strncpy(lcd1_snap, g_state.lcd1, sizeof(lcd1_snap) - 1);
+    lcd1_snap[sizeof(lcd1_snap) - 1] = '\0';
+    strncpy(lcd2_snap, g_state.lcd2, sizeof(lcd2_snap) - 1);
+    lcd2_snap[sizeof(lcd2_snap) - 1] = '\0';
+    xSemaphoreGiveRecursive(g_state.mutex);
 
-    web_broadcast_access_event(method, user, valid, g_state.lcd1, g_state.lcd2, time_buf);
+    web_broadcast_access_event(method, user, valid, lcd1_snap, lcd2_snap, time_buf);
     web_broadcast_full_state();
 }
 
@@ -258,6 +275,8 @@ static void handle_keypad_char(char key)
         s_entered_pin_len = 0;
         s_entered_pin[0] = '\0';
         smart_door_update_lcd("NHAP MA PIN:", "DA XOA");
+        s_feedback_active = true;
+        s_feedback_until  = app_now_ms() + 1500;
         return;
     }
 
@@ -266,6 +285,8 @@ static void handle_keypad_char(char key)
         s_entered_pin[0] = '\0';
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         g_state.dual_active = false;
+        g_state.rfid_learn_mode = false;
+        g_state.rfid_learn_until_ms = 0;
         xSemaphoreGiveRecursive(g_state.mutex);
         smart_door_set_lock(false, true);
         show_idle_screen();
@@ -295,6 +316,23 @@ static void handle_keypad_char(char key)
 
     if (key == 'A') {
         smart_door_update_lcd("DAT NGON TAY", "LEN CAM BIEN...");
+        s_feedback_active = true;
+        s_feedback_until  = app_now_ms() + 3000;
+        return;
+    }
+
+    if (key == 'B') {
+        /* Phím B: Xem nhanh chế độ Wi-Fi & địa chỉ IP Web App trên LCD */
+        char mode_str[16], ip_str[20];
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        strncpy(mode_str, g_state.wifi_mode_str, sizeof(mode_str) - 1);
+        mode_str[sizeof(mode_str) - 1] = '\0';
+        strncpy(ip_str, g_state.ip_str, sizeof(ip_str) - 1);
+        ip_str[sizeof(ip_str) - 1] = '\0';
+        xSemaphoreGiveRecursive(g_state.mutex);
+        smart_door_update_lcd(mode_str, ip_str);
+        s_feedback_active = true;
+        s_feedback_until  = app_now_ms() + 4000;
         return;
     }
 
@@ -315,11 +353,20 @@ static void poll_rfid(void)
 
     uint8_t uid[4];
     if (!rc522_read_uid(uid)) {
-        s_prev_uid_valid = false;
+        if (s_prev_uid_valid && ++s_rfid_miss_count >= 2) {
+            s_prev_uid_valid = false;
+            s_rfid_miss_count = 0;
+        }
         return;
     }
+    s_rfid_miss_count = 0;
 
-    if (s_prev_uid_valid && memcmp(uid, s_prev_uid, sizeof(uid)) == 0) {
+    bool learning = false;
+    xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+    learning = g_state.rfid_learn_mode;
+    xSemaphoreGiveRecursive(g_state.mutex);
+
+    if (!learning && s_prev_uid_valid && memcmp(uid, s_prev_uid, sizeof(uid)) == 0) {
         return;
     }
     memcpy(s_prev_uid, uid, sizeof(uid));
@@ -329,13 +376,12 @@ static void poll_rfid(void)
     snprintf(uid_str, sizeof(uid_str), "%02X:%02X:%02X:%02X", uid[0], uid[1], uid[2], uid[3]);
     ESP_LOGI(TAG, "RFID scanned UID: %s", uid_str);
 
-    bool learning = false;
-    xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
-    learning = g_state.rfid_learn_mode;
-    if (learning) g_state.rfid_learn_mode = false;
-    xSemaphoreGiveRecursive(g_state.mutex);
-
     if (learning) {
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        g_state.rfid_learn_mode = false;
+        g_state.rfid_learn_until_ms = 0;
+        xSemaphoreGiveRecursive(g_state.mutex);
+
         smart_door_update_lcd("DA DOC UID THE", uid_str);
         web_broadcast_rfid_learned(uid_str);
         s_feedback_active = true;
@@ -387,9 +433,16 @@ static void handle_pending_fp_enroll(void)
     strncpy(name, g_state.fp_enroll_name, sizeof(name) - 1);
     xSemaphoreGiveRecursive(g_state.mutex);
 
+    /* An toàn cuộn dây LY-03: đảm bảo ngắt khóa trước khi vào bước enroll kéo dài */
+    if (g_state.door_unlocked) {
+        smart_door_set_lock(false, false);
+    }
+
     bool ok = as608_enroll(id, enroll_progress_cb, NULL);
     if (ok) {
+        s_prev_fp_present = true;
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        g_state.hw.as608 = as608_is_ready();
         bool updated = false;
         for (size_t i = 0; i < g_state.fp_count; i++) {
             if (g_state.fp_list[i].id == id) {
@@ -421,6 +474,13 @@ static void poll_fingerprint(void)
     uint16_t fid = 0;
     bool present = false;
     bool matched = as608_poll_identify(&fid, &present);
+
+    if (!g_state.hw.as608 && as608_is_ready()) {
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        g_state.hw.as608 = true;
+        xSemaphoreGiveRecursive(g_state.mutex);
+        web_broadcast_full_state();
+    }
 
     if (!present) {
         s_prev_fp_present = false;
@@ -484,6 +544,13 @@ void app_main(void)
         dfplayer_set_volume((uint8_t)g_state.config.audio_volume);
     }
 
+    ESP_LOGI(TAG, "HW Health: LCD=%s | Keypad=%s | RC522=%s | AS608=%s | DFPlayer=%s",
+             g_state.hw.lcd ? "OK" : "FAIL",
+             g_state.hw.keypad ? "OK" : "FAIL",
+             g_state.hw.rc522 ? "OK" : "FAIL",
+             g_state.hw.as608 ? "OK" : "FAIL",
+             g_state.hw.dfplayer ? "OK" : "FAIL");
+
     wifi_and_webserver_start();
     cloud_firebase_start();
 
@@ -506,11 +573,13 @@ void app_main(void)
         g_state.wifi_reconnect_pending = false;
         xSemaphoreGiveRecursive(g_state.mutex);
         if (need_wifi) {
+            /* An toàn cuộn dây LY-03: ngắt chốt trước khi chờ kết nối Wi-Fi (tối đa 8s) */
+            if (g_state.door_unlocked) {
+                smart_door_set_lock(false, false);
+            }
             smart_door_update_lcd("KET NOI WI-FI...", g_state.config.wifi_ssid);
             wifi_apply_new_credentials();
-            smart_door_update_lcd(g_state.wifi_mode_str, g_state.ip_str);
-            s_feedback_active = true;
-            s_feedback_until  = app_now_ms() + 2500;
+            smart_door_flash_lcd(g_state.wifi_mode_str, g_state.ip_str, 2500);
         }
 
         /* 2. Tự động nhả chốt khóa LY-03 12VDC khi hết thời gian giữ mở */
@@ -542,12 +611,33 @@ void app_main(void)
             web_broadcast_full_state();
         }
 
-        /* 4. Trả LCD về màn hình chờ khi hết thời gian hiển thị thông báo */
+        /* 4. Hết thời gian chờ học thẻ RFID (30s) */
+        bool learn_expired = false;
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        if (g_state.rfid_learn_mode && g_state.rfid_learn_until_ms > 0 && now >= g_state.rfid_learn_until_ms) {
+            g_state.rfid_learn_mode = false;
+            g_state.rfid_learn_until_ms = 0;
+            learn_expired = true;
+        }
+        xSemaphoreGiveRecursive(g_state.mutex);
+        if (learn_expired) {
+            smart_door_update_lcd("HET GIO HOC THE", "QUAY LAI CHO...");
+            s_feedback_active = true;
+            s_feedback_until  = now + 2000;
+        }
+
+        /* 5. Trả LCD về màn hình chờ khi hết thời gian hiển thị thông báo */
+        bool restore_idle = false;
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         if (s_feedback_active && now >= s_feedback_until && !g_state.door_unlocked) {
             s_feedback_active = false;
-            if (g_state.lockout_until_ms <= now) {
-                show_idle_screen();
+            if (g_state.lockout_until_ms <= now && !g_state.rfid_learn_mode) {
+                restore_idle = true;
             }
+        }
+        xSemaphoreGiveRecursive(g_state.mutex);
+        if (restore_idle) {
+            show_idle_screen();
         }
 
         /* 5. Xử lý đăng ký vân tay từ Web (nếu đang chờ) */

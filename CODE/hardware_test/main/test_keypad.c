@@ -42,13 +42,14 @@ void run_test_keypad(void)
 
     printf("\n================ [3] TEST BAN PHIM MA TRAN 4x4 ================\n");
     printf("Header J6:\n");
-    printf("  Rows R1..R4 = GPIO %d, %d, %d, %d (J6 Pin 1..4)\n", s_rows[0], s_rows[1], s_rows[2], s_rows[3]);
-    printf("  Cols C1..C4 = GPIO %d, %d, %d, %d (J6 Pin 5..8)\n", s_cols[0], s_cols[1], s_cols[2], s_cols[3]);
+    printf("  Rows R1..R4 = GPIO %d, %d, %d, %d (J6 Pin 5..8)\n", s_rows[0], s_rows[1], s_rows[2], s_rows[3]);
+    printf("  Cols C1..C4 = GPIO %d, %d, %d, %d (J6 Pin 1..4)\n", s_cols[0], s_cols[1], s_cols[2], s_cols[3]);
     printf("Hay bam tung phim (1..9, 0, A..D, *, #) de kiem tra thu tu phim.\n");
     printf("Nhan [q] tren Serial Monitor de quay lai Menu.\n");
     printf("===============================================================\n");
 
     bool latched = false;
+    int release_cnt = 0;
     while (true) {
         int ch = console_read_char_nonblock();
         if (ch == 'q' || ch == 'Q') {
@@ -59,7 +60,7 @@ void run_test_keypad(void)
         int hit_r = -1, hit_c = -1;
         for (int r = 0; r < 4 && hit_r < 0; r++) {
             gpio_set_level(s_rows[r], 0);
-            esp_rom_delay_us(1000);
+            esp_rom_delay_us(200);
             for (int c = 0; c < 4; c++) {
                 if (gpio_get_level(s_cols[c]) == 0) {
                     hit_r = r;
@@ -71,15 +72,23 @@ void run_test_keypad(void)
         }
 
         if (hit_r >= 0) {
+            release_cnt = 0;
             if (!latched) {
-                latched = true;
-                printf("[KEYPAD] Phim = '%c'  |  Hang R%d (GPIO%d) x Cot C%d (GPIO%d)\n",
-                       s_keymap[hit_r][hit_c], hit_r + 1, s_rows[hit_r], hit_c + 1, s_cols[hit_c]);
+                esp_rom_delay_us(15000);
+                gpio_set_level(s_rows[hit_r], 0);
+                esp_rom_delay_us(200);
+                bool still_down = (gpio_get_level(s_cols[hit_c]) == 0);
+                gpio_set_level(s_rows[hit_r], 1);
+                if (still_down) {
+                    latched = true;
+                    printf("[KEYPAD] Phim = '%c'  |  Hang R%d (GPIO%d) x Cot C%d (GPIO%d)\n",
+                           s_keymap[hit_r][hit_c], hit_r + 1, s_rows[hit_r], hit_c + 1, s_cols[hit_c]);
+                }
             }
-        } else {
+        } else if (++release_cnt >= 2) {
             latched = false;
         }
 
-        vTaskDelay(pdMS_TO_TICKS(25));
+        vTaskDelay(pdMS_TO_TICKS(20));
     }
 }

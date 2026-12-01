@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "driver/gpio.h"
+#include "driver/uart.h"
 
 /* ============================================================================
  * PINOUT CHUẨN THEO PCB KICAD (Smart_key.kicad_pcb — ESP32-S3-WROOM-1)
@@ -22,18 +23,24 @@
 #define TEST_RFID_MISO_GPIO     GPIO_NUM_13     /* J3.5 MISO */
 #define TEST_RFID_RST_GPIO      GPIO_NUM_14     /* J3.2 RST */
 
-#define TEST_AS608_RX_GPIO      GPIO_NUM_17     /* J5.2 -> ESP32 RX (UART1) */
-#define TEST_AS608_TX_GPIO      GPIO_NUM_18     /* J5.3 -> ESP32 TX (UART1) */
+/* AS608 UART1: Đảo chân qua GPIO Matrix (mặc định ESP32-S3 là IO17=TX, IO18=RX)
+ * Vì trên mạch J5.2 (AS608 TX) nối IO17 và J5.3 (AS608 RX) nối IO18
+ * => Đặt ESP32 TX = GPIO18, ESP32 RX = GPIO17.
+ */
+#define TEST_AS608_UART_NUM     UART_NUM_1
+#define TEST_AS608_BAUD         57600
+#define TEST_AS608_TX_GPIO      GPIO_NUM_18     /* ESP32 TX -> AS608 RX (J5.3) */
+#define TEST_AS608_RX_GPIO      GPIO_NUM_17     /* ESP32 RX <- AS608 TX (J5.2) */
 
-/* J6 KEYBOARD 8-pin (IO35-37 để trống an toàn cho Octal PSRAM) */
-#define TEST_KP_R1_GPIO         GPIO_NUM_38     /* J6.1 */
-#define TEST_KP_R2_GPIO         GPIO_NUM_39     /* J6.2 */
-#define TEST_KP_R3_GPIO         GPIO_NUM_40     /* J6.3 */
-#define TEST_KP_R4_GPIO         GPIO_NUM_41     /* J6.4 */
-#define TEST_KP_C1_GPIO         GPIO_NUM_42     /* J6.5 */
-#define TEST_KP_C2_GPIO         GPIO_NUM_47     /* J6.6 */
-#define TEST_KP_C3_GPIO         GPIO_NUM_48     /* J6.7 */
-#define TEST_KP_C4_GPIO         GPIO_NUM_16     /* J6.8 */
+/* J6 KEYBOARD 8-pin (J6.5..8 = Hàng R1..R4, J6.1..4 = Cột C1..C4; bỏ trống IO35-37) */
+#define TEST_KP_R1_GPIO         GPIO_NUM_42     /* J6.5 */
+#define TEST_KP_R2_GPIO         GPIO_NUM_47     /* J6.6 */
+#define TEST_KP_R3_GPIO         GPIO_NUM_48     /* J6.7 */
+#define TEST_KP_R4_GPIO         GPIO_NUM_16     /* J6.8 */
+#define TEST_KP_C1_GPIO         GPIO_NUM_38     /* J6.1 */
+#define TEST_KP_C2_GPIO         GPIO_NUM_39     /* J6.2 */
+#define TEST_KP_C3_GPIO         GPIO_NUM_40     /* J6.3 */
+#define TEST_KP_C4_GPIO         GPIO_NUM_41     /* J6.4 */
 
 /* ============================================================================
  * CHẾ ĐỘ CHẠY MẶC ĐỊNH KHI BẬT NGUỒN

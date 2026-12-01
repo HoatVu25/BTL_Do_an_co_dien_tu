@@ -49,7 +49,7 @@ const state = {
         unlockDurationSec: 3,
         maxWrongAttempts: 5,
         audioEnabled: true,
-        audioVolume: 22,
+        audioVolume: 25,
         wifiSsid: "",
         firebaseUrl: ""
     },
@@ -232,7 +232,7 @@ function handleLocalWsMessage(msg) {
         document.getElementById("rfidUidInput").value = msg.uid || "";
         showToast(`Đã đọc mã thẻ: ${msg.uid}`);
     } else if (msg.type === "FP_ENROLL_STATUS") {
-        showEnrollProgress(msg.message, msg.done);
+        showEnrollProgress(msg.message, msg.done, msg.ok);
     }
 }
 
@@ -305,7 +305,7 @@ function applyFirebaseSnapshot(data) {
         const isFirst = state.lastEnrollTs === 0;
         state.lastEnrollTs = data.enrollStatus.ts;
         if (!isFirst && data.enrollStatus.message) {
-            showEnrollProgress(data.enrollStatus.message, Boolean(data.enrollStatus.done));
+            showEnrollProgress(data.enrollStatus.message, Boolean(data.enrollStatus.done), Boolean(data.enrollStatus.ok));
         }
     }
 
@@ -405,12 +405,13 @@ function sendCmd(payload) {
     return false;
 }
 
-function showEnrollProgress(message, done) {
+function showEnrollProgress(message, done, ok) {
     const box = document.getElementById("fpEnrollBox");
     const txt = document.getElementById("fpEnrollText");
     box.hidden = false;
     txt.textContent = message || "";
     if (done) {
+        if (ok) document.getElementById("fpNameInput").value = "";
         setTimeout(() => { box.hidden = true; }, 3200);
         showToast(message || "Hoàn tất đăng ký vân tay");
     }
@@ -671,8 +672,8 @@ function syncSettingsFormFromState() {
 
     const volEl = document.getElementById("settingVolume");
     if (activeEl !== volEl) {
-        volEl.value = state.config.audioVolume ?? 22;
-        document.getElementById("volumeReadout").textContent = `${state.config.audioVolume ?? 22} / 30`;
+        volEl.value = state.config.audioVolume ?? 25;
+        document.getElementById("volumeReadout").textContent = `${state.config.audioVolume ?? 25} / 30`;
     }
 
     const ssidEl = document.getElementById("wifiSsidInput");

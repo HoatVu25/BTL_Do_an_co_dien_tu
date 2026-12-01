@@ -88,6 +88,7 @@ typedef struct {
     char         lcd2[20];
 
     bool         rfid_learn_mode;
+    int64_t      rfid_learn_until_ms;
 
     /* Yêu cầu đăng ký vân tay từ WebSocket -> Main task thực thi */
     bool         fp_enroll_pending;
@@ -120,6 +121,7 @@ void storage_save_logs(void);
 /* Các hành động điều khiển lõi được gọi từ cả main loop lẫn WebSocket */
 void smart_door_set_lock(bool unlock, bool play_lock_sound);
 void smart_door_update_lcd(const char *line1, const char *line2);
+void smart_door_flash_lcd(const char *line1, const char *line2, uint32_t duration_ms);
 void smart_door_play_audio(uint16_t track);
 void smart_door_record_access(const char *method, const char *user, bool valid,
                               const char *lcd1, const char *lcd2);

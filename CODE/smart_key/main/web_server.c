@@ -44,6 +44,7 @@ static bool s_sntp_started      = false;
 #define MAX_STA_RETRIES    5
 
 static int s_sta_retry_count = 0;
+static bool s_sta_ever_connected = false;
 
 /* ===================== WebSocket Async Broadcast ===================== */
 static void ws_broadcast_work(void *arg)
@@ -242,6 +243,12 @@ void web_handle_command_json(const char *payload)
     if (strcmp(action, "GET_STATE") == 0) {
         web_broadcast_full_state();
     } else if (strcmp(action, "REMOTE_UNLOCK") == 0) {
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        g_state.lockout_until_ms = 0;
+        g_state.dual_active = false;
+        g_state.rfid_learn_mode = false;
+        g_state.rfid_learn_until_ms = 0;
+        xSemaphoreGiveRecursive(g_state.mutex);
         smart_door_record_access("WEB", "Quan tri vien (Mo tu Web)", true,
                                  "MO KHOA TU WEB", "CHOT LY-03 MO");
         web_broadcast_full_state();
@@ -249,6 +256,8 @@ void web_handle_command_json(const char *payload)
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         g_state.dual_active = false;
         g_state.lockout_until_ms = 0;
+        g_state.rfid_learn_mode = false;
+        g_state.rfid_learn_until_ms = 0;
         xSemaphoreGiveRecursive(g_state.mutex);
         smart_door_set_lock(false, true);
         smart_door_update_lcd(" SMART DOOR S3  ", "TRANG THAI: KHOA");
@@ -256,23 +265,33 @@ void web_handle_command_json(const char *payload)
     } else if (strcmp(action, "START_RFID_LEARN") == 0) {
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         g_state.rfid_learn_mode = true;
+        g_state.rfid_learn_until_ms = app_now_ms() + 30000LL;
         xSemaphoreGiveRecursive(g_state.mutex);
         smart_door_update_lcd("CHE DO HOC THE", "MOI QUET THE...");
     } else if (strcmp(action, "ADD_RFID") == 0) {
         const cJSON *u = cJSON_GetObjectItem(doc, "uid");
         const cJSON *n = cJSON_GetObjectItem(doc, "name");
         if (cJSON_IsString(u) && cJSON_IsString(n) && u->valuestring[0] != '\0') {
+            char norm_uid[24];
+            size_t ui = 0;
+            for (; u->valuestring[ui] != '\0' && ui < sizeof(norm_uid) - 1; ui++) {
+                char ch = u->valuestring[ui];
+                if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
+                norm_uid[ui] = ch;
+            }
+            norm_uid[ui] = '\0';
+
             xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
             bool dup = false;
             for (size_t i = 0; i < g_state.rfid_count; i++) {
-                if (strcmp(g_state.rfid_list[i].uid, u->valuestring) == 0) {
+                if (strcmp(g_state.rfid_list[i].uid, norm_uid) == 0) {
                     dup = true;
                     break;
                 }
             }
             if (!dup && g_state.rfid_count < MAX_RFID_CARDS) {
                 rfid_entry_t *e = &g_state.rfid_list[g_state.rfid_count++];
-                strncpy(e->uid, u->valuestring, sizeof(e->uid) - 1);
+                strncpy(e->uid, norm_uid, sizeof(e->uid) - 1);
                 e->uid[sizeof(e->uid) - 1] = '\0';
                 strncpy(e->name, n->valuestring, sizeof(e->name) - 1);
                 e->name[sizeof(e->name) - 1] = '\0';
@@ -317,7 +336,8 @@ void web_handle_command_json(const char *payload)
         const cJSON *id_j = cJSON_GetObjectItem(doc, "id");
         if (cJSON_IsNumber(id_j)) {
             uint16_t id = (uint16_t)id_j->valueint;
-            as608_delete_model(id);
+            bool del_ok = as608_delete_model(id);
+            ESP_LOGI(TAG, "Delete AS608 model ID #%u: %s", (unsigned)id, del_ok ? "OK" : "failed/missing");
             xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
             for (size_t i = 0; i < g_state.fp_count; i++) {
                 if (g_state.fp_list[i].id == id) {
@@ -346,9 +366,16 @@ void web_handle_command_json(const char *payload)
                 if (t > 60) t = 60;
                 g_state.config.dual_timeout_sec = t;
             }
-            if ((v = cJSON_GetObjectItem(cfg, "pinCode")) && cJSON_IsString(v) && strlen(v->valuestring) >= 4) {
-                strncpy(g_state.config.pin_code, v->valuestring, sizeof(g_state.config.pin_code) - 1);
-                g_state.config.pin_code[sizeof(g_state.config.pin_code) - 1] = '\0';
+            if ((v = cJSON_GetObjectItem(cfg, "pinCode")) && cJSON_IsString(v)) {
+                size_t plen = strlen(v->valuestring);
+                bool digits_only = (plen >= 4 && plen <= 8);
+                for (size_t i = 0; i < plen && digits_only; i++) {
+                    if (v->valuestring[i] < '0' || v->valuestring[i] > '9') digits_only = false;
+                }
+                if (digits_only) {
+                    strncpy(g_state.config.pin_code, v->valuestring, sizeof(g_state.config.pin_code) - 1);
+                    g_state.config.pin_code[sizeof(g_state.config.pin_code) - 1] = '\0';
+                }
             }
             if ((v = cJSON_GetObjectItem(cfg, "unlockDurationSec")) && cJSON_IsNumber(v)) {
                 /* Giới hạn an toàn cứng <= 10s bảo vệ cuộn dây khóa chốt LY-03 12VDC */
@@ -376,24 +403,31 @@ void web_handle_command_json(const char *payload)
             g_state.dual_active = false;
             storage_save_config();
             xSemaphoreGiveRecursive(g_state.mutex);
-            smart_door_update_lcd("DA LUU CAU HINH", "CAP NHAT OK");
+            smart_door_flash_lcd("DA LUU CAU HINH", "CAP NHAT OK", 2500);
             web_broadcast_full_state();
         }
     } else if (strcmp(action, "PLAY_TRACK") == 0) {
         const cJSON *t = cJSON_GetObjectItem(doc, "track");
-        if (cJSON_IsNumber(t) && t->valueint >= 1 && t->valueint <= 99) {
-            dfplayer_play_mp3((uint16_t)t->valueint);
+        if (cJSON_IsNumber(t)) {
+            if (t->valueint == 0) {
+                dfplayer_stop();
+            } else if (t->valueint >= 1 && t->valueint <= 99) {
+                dfplayer_play_mp3((uint16_t)t->valueint);
+            }
         }
     } else if (strcmp(action, "SAVE_WIFI") == 0) {
         const cJSON *s = cJSON_GetObjectItem(doc, "ssid");
         const cJSON *p = cJSON_GetObjectItem(doc, "password");
         if (cJSON_IsString(s) && s->valuestring[0] != '\0') {
             xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+            const bool same_ssid = (strcmp(g_state.config.wifi_ssid, s->valuestring) == 0);
             strncpy(g_state.config.wifi_ssid, s->valuestring, sizeof(g_state.config.wifi_ssid) - 1);
             g_state.config.wifi_ssid[sizeof(g_state.config.wifi_ssid) - 1] = '\0';
             if (cJSON_IsString(p) && p->valuestring[0] != '\0') {
                 strncpy(g_state.config.wifi_pass, p->valuestring, sizeof(g_state.config.wifi_pass) - 1);
                 g_state.config.wifi_pass[sizeof(g_state.config.wifi_pass) - 1] = '\0';
+            } else if (!same_ssid) {
+                g_state.config.wifi_pass[0] = '\0';
             }
             storage_save_config();
             g_state.wifi_reconnect_pending = true;
@@ -532,7 +566,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         g_state.sta_connected = false;
         xSemaphoreGiveRecursive(g_state.mutex);
-        if (s_sta_retry_count < MAX_STA_RETRIES) {
+        if (s_sta_ever_connected || s_sta_retry_count < MAX_STA_RETRIES) {
             s_sta_retry_count++;
             esp_wifi_connect();
         } else {
@@ -541,6 +575,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
     } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *ev = (ip_event_got_ip_t *)event_data;
         s_sta_retry_count = 0;
+        s_sta_ever_connected = true;
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         snprintf(g_state.ip_str, sizeof(g_state.ip_str), IPSTR, IP2STR(&ev->ip_info.ip));
         strncpy(g_state.wifi_mode_str, "Wi-Fi STA", sizeof(g_state.wifi_mode_str) - 1);
@@ -593,13 +628,14 @@ static void connect_wifi_or_ap(void)
     }
 
     s_sta_retry_count = 0;
+    s_sta_ever_connected = false;
     xEventGroupClearBits(s_wifi_events, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT);
 
     wifi_config_t sta_cfg;
     memset(&sta_cfg, 0, sizeof(sta_cfg));
     strncpy((char *)sta_cfg.sta.ssid, ssid, sizeof(sta_cfg.sta.ssid) - 1);
     strncpy((char *)sta_cfg.sta.password, pass, sizeof(sta_cfg.sta.password) - 1);
-    sta_cfg.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+    sta_cfg.sta.threshold.authmode = (pass[0] != '\0') ? WIFI_AUTH_WPA_WPA2_PSK : WIFI_AUTH_OPEN;
 
     esp_wifi_stop();
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));

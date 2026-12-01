@@ -44,7 +44,7 @@ static void load_defaults(void)
     g_state.config.unlock_duration_sec = 3; /* LY-03 12VDC: 3s mặc định, tối đa 10s */
     g_state.config.max_wrong_attempts  = 5;
     g_state.config.audio_enabled       = true;
-    g_state.config.audio_volume        = 22;
+    g_state.config.audio_volume        = 25;
     strncpy(g_state.config.wifi_ssid, DEFAULT_STA_SSID, sizeof(g_state.config.wifi_ssid) - 1);
     strncpy(g_state.config.wifi_pass, DEFAULT_STA_PASS, sizeof(g_state.config.wifi_pass) - 1);
     strncpy(g_state.config.firebase_url, DEFAULT_FIREBASE_URL, sizeof(g_state.config.firebase_url) - 1);

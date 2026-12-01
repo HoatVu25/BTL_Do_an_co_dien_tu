@@ -2,6 +2,7 @@
 #define BOARD_PINS_H
 
 #include "driver/gpio.h"
+#include "driver/uart.h"
 
 /* ============================================================================
  * PINOUT CHÍNH XÁC THEO SCHEMATIC & PCB KICAD (Smart_key.kicad_pcb)
@@ -34,23 +35,29 @@
 #define RFID_RST_GPIO           GPIO_NUM_14
 
 /* Cảm biến vân tay quang học AS608 (J5 AS608, UART1 @ 57600 bps, 3.3V)
- * J5.1=3.3V, J5.2=IO17 (AS608 TX -> ESP32 RX), J5.3=IO18 (AS608 RX -> ESP32 TX), J5.4=GND
+ * Mặc định phần cứng ESP32-S3 là U1TXD=IO17, U1RXD=IO18, nhưng trên PCB J5 đấu:
+ *   J5.1 = 3.3V | J5.2 = AS608 TX -> IO17 | J5.3 = AS608 RX -> IO18 | J5.4 = GND
+ * Vì vậy đảo lại bằng GPIO Matrix (uart_set_pin): ESP32 TX = GPIO18, ESP32 RX = GPIO17.
  */
-#define AS608_RX_GPIO           GPIO_NUM_17
-#define AS608_TX_GPIO           GPIO_NUM_18
+#define AS608_UART_NUM          UART_NUM_1
+#define AS608_UART_BAUD         57600
+#define AS608_TX_GPIO           GPIO_NUM_18     /* ESP32 TX -> AS608 RX (J5.3) */
+#define AS608_RX_GPIO           GPIO_NUM_17     /* ESP32 RX <- AS608 TX (J5.2) */
 
 /* Bàn phím ma trận 4x4 (J6 KEYBOARD 8-pin, bỏ trống IO35-37 tránh xung đột Octal PSRAM)
- * J6.1=IO38, J6.2=IO39, J6.3=IO40, J6.4=IO41, J6.5=IO42, J6.6=IO47, J6.7=IO48, J6.8=IO16
+ * Thực tế bàn phím 4x4 cắm vào J6: J6.5..8 = Hàng R1..R4, J6.1..4 = Cột C1..C4
+ *   Rows R1..R4: J6.5=IO42, J6.6=IO47, J6.7=IO48, J6.8=IO16
+ *   Cols C1..C4: J6.1=IO38, J6.2=IO39, J6.3=IO40, J6.4=IO41
  */
-#define KEYPAD_ROW1_GPIO        GPIO_NUM_38
-#define KEYPAD_ROW2_GPIO        GPIO_NUM_39
-#define KEYPAD_ROW3_GPIO        GPIO_NUM_40
-#define KEYPAD_ROW4_GPIO        GPIO_NUM_41
+#define KEYPAD_ROW1_GPIO        GPIO_NUM_42
+#define KEYPAD_ROW2_GPIO        GPIO_NUM_47
+#define KEYPAD_ROW3_GPIO        GPIO_NUM_48
+#define KEYPAD_ROW4_GPIO        GPIO_NUM_16
 
-#define KEYPAD_COL1_GPIO        GPIO_NUM_42
-#define KEYPAD_COL2_GPIO        GPIO_NUM_47
-#define KEYPAD_COL3_GPIO        GPIO_NUM_48
-#define KEYPAD_COL4_GPIO        GPIO_NUM_16
+#define KEYPAD_COL1_GPIO        GPIO_NUM_38
+#define KEYPAD_COL2_GPIO        GPIO_NUM_39
+#define KEYPAD_COL3_GPIO        GPIO_NUM_40
+#define KEYPAD_COL4_GPIO        GPIO_NUM_41
 
 /* ============================================================================
  * MÃ TRACK ÂM THANH DFPLAYER MINI (thư mục /mp3/0001.mp3 .. /mp3/0008.mp3)
