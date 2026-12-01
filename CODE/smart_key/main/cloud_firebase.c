@@ -142,6 +142,8 @@ static void sync_snapshot_to_cloud(void)
     cJSON_AddBoolToObject(st, "dualActive", g_state.dual_active);
     cJSON_AddStringToObject(st, "dualPrompt", g_state.dual_prompt);
     cJSON_AddNumberToObject(st, "dualRemainingMs", (double)dual_rem);
+    cJSON_AddBoolToObject(st, "rfidLearnActive", g_state.rfid_learn_mode);
+    cJSON_AddBoolToObject(st, "fpEnrollActive", g_state.fp_enroll_pending || g_state.fp_enroll_active);
     cJSON_AddStringToObject(st, "lcd1", g_state.lcd1);
     cJSON_AddStringToObject(st, "lcd2", g_state.lcd2);
     cJSON_AddStringToObject(st, "ip", g_state.ip_str);
@@ -296,7 +298,7 @@ static void firebase_sync_task(void *arg)
             last_heartbeat_ms = app_now_ms();
         }
 
-        if ((now - last_poll_ms) >= 1500) {
+        if ((now - last_poll_ms) >= 700) {
             poll_cloud_command();
             last_poll_ms = app_now_ms();
         }

@@ -26,10 +26,14 @@ const state = {
     wsRetryTimer: null,
     fbPollTimer: null,
     fbEventSource: null,
+    fbInitialized: false,
     firebaseUrl: "",
     firebaseAuth: "",
     lastRfidTs: 0,
     lastEnrollTs: 0,
+    rfidLearnActive: false,
+    rfidLearnPending: false,
+    fpEnrollActive: false,
     doorUnlocked: false,
     unlockRemainingMs: 0,
     unlockTotalMs: 3000,
@@ -207,6 +211,9 @@ function handleLocalWsMessage(msg) {
         state.dualActive = Boolean(msg.dualActive);
         state.dualPrompt = msg.dualPrompt || "";
         state.dualRemainingMs = Number(msg.dualRemainingMs || 0);
+        state.rfidLearnActive = Boolean(msg.rfidLearnActive);
+        if (state.rfidLearnActive) state.rfidLearnPending = false;
+        state.fpEnrollActive = Boolean(msg.fpEnrollActive);
         if (typeof msg.lcd1 === "string") state.lcd1 = msg.lcd1;
         if (typeof msg.lcd2 === "string") state.lcd2 = msg.lcd2;
 
@@ -229,8 +236,11 @@ function handleLocalWsMessage(msg) {
         showToast(msg.valid ? `Mở khóa thành công (${msg.method})` : `Từ chối truy cập (${msg.method})`);
         renderAll();
     } else if (msg.type === "RFID_SCANNED_LEARN") {
+        state.rfidLearnActive = false;
+        state.rfidLearnPending = false;
         document.getElementById("rfidUidInput").value = msg.uid || "";
-        showToast(`Đã đọc mã thẻ: ${msg.uid}`);
+        renderRfidLearnStatus();
+        showToast(`Đã đọc mã thẻ: ${msg.uid} — Nhập tên rồi bấm Lưu thẻ!`);
     } else if (msg.type === "FP_ENROLL_STATUS") {
         showEnrollProgress(msg.message, msg.done, msg.ok);
     }
@@ -246,6 +256,7 @@ function fbUrl(subpath) {
 
 function applyFirebaseSnapshot(data) {
     if (!data || typeof data !== "object") {
+        state.fbInitialized = true;
         state.deviceOnline = false;
         setConnectionUi(true, "Cloud đã nối — Chờ thiết bị");
         renderAll();
@@ -287,24 +298,30 @@ function applyFirebaseSnapshot(data) {
         state.dualActive = Boolean(st.dualActive);
         state.dualPrompt = st.dualPrompt || "";
         state.dualRemainingMs = Number(st.dualRemainingMs || 0);
+        state.rfidLearnActive = Boolean(st.rfidLearnActive);
+        if (state.rfidLearnActive) state.rfidLearnPending = false;
+        state.fpEnrollActive = Boolean(st.fpEnrollActive);
         if (typeof st.lcd1 === "string") state.lcd1 = st.lcd1;
         if (typeof st.lcd2 === "string") state.lcd2 = st.lcd2;
         if (st.hw) state.hw = { ...state.hw, ...st.hw };
     }
 
+    const isInitialLoad = !state.fbInitialized;
+    state.fbInitialized = true;
+
     if (data.rfidLearned && data.rfidLearned.ts && data.rfidLearned.ts !== state.lastRfidTs) {
-        const isFirst = state.lastRfidTs === 0;
         state.lastRfidTs = data.rfidLearned.ts;
-        if (!isFirst && data.rfidLearned.uid) {
+        if (!isInitialLoad && data.rfidLearned.uid) {
+            state.rfidLearnActive = false;
+            state.rfidLearnPending = false;
             document.getElementById("rfidUidInput").value = data.rfidLearned.uid;
-            showToast(`Đã đọc mã thẻ: ${data.rfidLearned.uid}`);
+            showToast(`Đã đọc mã thẻ: ${data.rfidLearned.uid} — Nhập tên rồi bấm Lưu thẻ!`);
         }
     }
 
     if (data.enrollStatus && data.enrollStatus.ts && data.enrollStatus.ts !== state.lastEnrollTs) {
-        const isFirst = state.lastEnrollTs === 0;
         state.lastEnrollTs = data.enrollStatus.ts;
-        if (!isFirst && data.enrollStatus.message) {
+        if (!isInitialLoad && data.enrollStatus.message) {
             showEnrollProgress(data.enrollStatus.message, Boolean(data.enrollStatus.done), Boolean(data.enrollStatus.ok));
         }
     }
@@ -403,6 +420,26 @@ function sendCmd(payload) {
     }
     showToast("Chưa kết nối tới thiết bị, vui lòng kiểm tra mạng Wi-Fi");
     return false;
+}
+
+function renderRfidLearnStatus() {
+    const box = document.getElementById("rfidLearnBox");
+    const txt = document.getElementById("rfidLearnText");
+    const btn = document.getElementById("btnScanRfidLearn");
+    if (!box || !txt || !btn) return;
+
+    if (state.rfidLearnActive) {
+        box.hidden = false;
+        txt.textContent = "ESP32 đã sẵn sàng — Hãy đưa thẻ RFID vào gần đầu đọc ngay!";
+        btn.textContent = "Hủy quét";
+    } else if (state.rfidLearnPending) {
+        box.hidden = false;
+        txt.textContent = "Đang gửi lệnh tới ESP32 — Vui lòng CHỜ báo sẵn sàng rồi mới đưa thẻ vào...";
+        btn.textContent = "Đang chờ...";
+    } else {
+        box.hidden = true;
+        btn.textContent = "Quét thẻ";
+    }
 }
 
 function showEnrollProgress(message, done, ok) {
@@ -628,6 +665,7 @@ function renderUsers() {
     while (usedIds.has(nextId) && nextId < 162) nextId++;
     const idInput = document.getElementById("fpIdInput");
     if (document.activeElement !== idInput) idInput.value = String(nextId);
+    renderRfidLearnStatus();
 }
 
 function renderKpisAndHealth() {
@@ -776,7 +814,10 @@ function bindEvents() {
             return;
         }
         if (sendCmd({ action: "ENROLL_FP", id, name })) {
-            showEnrollProgress("Đã gửi lệnh đăng ký, vui lòng đặt ngón tay lên cảm biến...", false);
+            const waitMsg = state.transport === "cloud"
+                ? "Đang gửi lệnh tới ESP32 — Vui lòng CHỜ báo 'Bước 1/2' (hoặc nhìn LCD) rồi mới đặt ngón tay..."
+                : "Đang kích hoạt cảm biến AS608, vui lòng đặt ngón tay lên cảm biến...";
+            showEnrollProgress(waitMsg, false);
         }
     });
 
@@ -790,8 +831,20 @@ function bindEvents() {
     });
 
     document.getElementById("btnScanRfidLearn").addEventListener("click", () => {
+        if (state.rfidLearnActive || state.rfidLearnPending) {
+            state.rfidLearnActive = false;
+            state.rfidLearnPending = false;
+            sendCmd({ action: "CANCEL_LEARN" });
+            renderRfidLearnStatus();
+            showToast("Đã hủy chế độ học thẻ RFID");
+            return;
+        }
         if (sendCmd({ action: "START_RFID_LEARN" })) {
-            showToast("Hãy đưa thẻ từ vào gần đầu đọc...");
+            state.rfidLearnPending = true;
+            renderRfidLearnStatus();
+            showToast(state.transport === "cloud"
+                ? "Đang gửi lệnh học thẻ tới ESP32 — Chờ báo sẵn sàng rồi quét thẻ..."
+                : "Hãy đưa thẻ từ vào gần đầu đọc...");
         }
     });
 

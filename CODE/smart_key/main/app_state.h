@@ -90,10 +90,14 @@ typedef struct {
     bool         rfid_learn_mode;
     int64_t      rfid_learn_until_ms;
 
-    /* Yêu cầu đăng ký vân tay từ WebSocket -> Main task thực thi */
+    /* Yêu cầu đăng ký vân tay từ WebSocket / Cloud -> Main task thực thi */
     bool         fp_enroll_pending;
+    bool         fp_enroll_active;
     uint16_t     fp_enroll_id;
     char         fp_enroll_name[40];
+
+    /* Thời gian tạm chặn nhận diện mở khóa sau khi vừa đăng ký vân tay / quét học thẻ */
+    int64_t      suppress_auth_until_ms;
 
     /* Yêu cầu lưu lại Wi-Fi STA */
     bool         wifi_reconnect_pending;

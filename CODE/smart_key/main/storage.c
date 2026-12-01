@@ -107,7 +107,16 @@ void storage_load_all(void)
     app_config_t cfg_tmp;
     if (load_blob("cfg", &cfg_tmp, sizeof(cfg_tmp), &len) && len == sizeof(cfg_tmp)) {
         g_state.config = cfg_tmp;
-        ESP_LOGI(TAG, "Loaded config from NVS (mode=%d, vol=%d)", cfg_tmp.security_mode, cfg_tmp.audio_volume);
+        /* Nếu NVS cũ chưa có Wi-Fi / Firebase URL thì tự động điền giá trị mặc định */
+        if (g_state.config.wifi_ssid[0] == '\0' && DEFAULT_STA_SSID[0] != '\0') {
+            strncpy(g_state.config.wifi_ssid, DEFAULT_STA_SSID, sizeof(g_state.config.wifi_ssid) - 1);
+            strncpy(g_state.config.wifi_pass, DEFAULT_STA_PASS, sizeof(g_state.config.wifi_pass) - 1);
+        }
+        if (g_state.config.firebase_url[0] == '\0' && DEFAULT_FIREBASE_URL[0] != '\0') {
+            strncpy(g_state.config.firebase_url, DEFAULT_FIREBASE_URL, sizeof(g_state.config.firebase_url) - 1);
+        }
+        ESP_LOGI(TAG, "Loaded config from NVS (mode=%d, vol=%d, wifi='%s')",
+                 g_state.config.security_mode, g_state.config.audio_volume, g_state.config.wifi_ssid);
     }
 
     if (load_blob("rfid", g_state.rfid_list, sizeof(g_state.rfid_list), &len)) {

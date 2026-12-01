@@ -308,6 +308,11 @@
                             </div>
                         </div>
 
+                        <div id="rfidLearnBox" class="enroll-status" hidden role="status" aria-live="polite">
+                            <span class="spinner" aria-hidden="true"></span>
+                            <span id="rfidLearnText">Đang chờ ESP32 vào chế độ học thẻ...</span>
+                        </div>
+
                         <div class="field">
                             <label for="rfidNameInput">Tên chủ thẻ</label>
                             <input id="rfidNameInput" class="input" type="text" maxlength="32" placeholder="VD: Thẻ thành viên" required>

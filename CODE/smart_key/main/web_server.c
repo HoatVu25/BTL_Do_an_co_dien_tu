@@ -114,6 +114,8 @@ static cJSON *build_full_state_json(void)
     cJSON_AddBoolToObject(root, "dualActive", g_state.dual_active);
     cJSON_AddStringToObject(root, "dualPrompt", g_state.dual_prompt);
     cJSON_AddNumberToObject(root, "dualRemainingMs", (double)dual_rem);
+    cJSON_AddBoolToObject(root, "rfidLearnActive", g_state.rfid_learn_mode);
+    cJSON_AddBoolToObject(root, "fpEnrollActive", g_state.fp_enroll_pending || g_state.fp_enroll_active);
     cJSON_AddStringToObject(root, "lcd1", g_state.lcd1);
     cJSON_AddStringToObject(root, "lcd2", g_state.lcd2);
 
@@ -264,10 +266,27 @@ void web_handle_command_json(const char *payload)
         web_broadcast_full_state();
     } else if (strcmp(action, "START_RFID_LEARN") == 0) {
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        g_state.dual_active = false;
+        g_state.lockout_until_ms = 0;
+        g_state.wrong_attempts = 0;
+        g_state.fp_enroll_pending = false;
         g_state.rfid_learn_mode = true;
-        g_state.rfid_learn_until_ms = app_now_ms() + 30000LL;
+        g_state.rfid_learn_until_ms = app_now_ms() + 45000LL;
         xSemaphoreGiveRecursive(g_state.mutex);
+        if (g_state.door_unlocked) {
+            smart_door_set_lock(false, false);
+        }
         smart_door_update_lcd("CHE DO HOC THE", "MOI QUET THE...");
+        web_broadcast_full_state();
+        cloud_firebase_mark_dirty();
+    } else if (strcmp(action, "CANCEL_LEARN") == 0) {
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        g_state.rfid_learn_mode = false;
+        g_state.rfid_learn_until_ms = 0;
+        xSemaphoreGiveRecursive(g_state.mutex);
+        smart_door_update_lcd(" SMART DOOR S3  ", "TRANG THAI: KHOA");
+        web_broadcast_full_state();
+        cloud_firebase_mark_dirty();
     } else if (strcmp(action, "ADD_RFID") == 0) {
         const cJSON *u = cJSON_GetObjectItem(doc, "uid");
         const cJSON *n = cJSON_GetObjectItem(doc, "name");
@@ -325,11 +344,19 @@ void web_handle_command_json(const char *payload)
             int id = id_j->valueint;
             if (id >= 1 && id <= 162) {
                 xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+                g_state.dual_active = false;
+                g_state.lockout_until_ms = 0;
+                g_state.wrong_attempts = 0;
+                g_state.rfid_learn_mode = false;
+                g_state.rfid_learn_until_ms = 0;
                 g_state.fp_enroll_id = (uint16_t)id;
                 strncpy(g_state.fp_enroll_name, nm_j->valuestring, sizeof(g_state.fp_enroll_name) - 1);
                 g_state.fp_enroll_name[sizeof(g_state.fp_enroll_name) - 1] = '\0';
                 g_state.fp_enroll_pending = true;
                 xSemaphoreGiveRecursive(g_state.mutex);
+                smart_door_update_lcd("DANG KY VAN TAY", "CHUAN BI QUET...");
+                web_broadcast_full_state();
+                cloud_firebase_mark_dirty();
             }
         }
     } else if (strcmp(action, "DELETE_FP") == 0) {

@@ -380,10 +380,13 @@ static void poll_rfid(void)
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         g_state.rfid_learn_mode = false;
         g_state.rfid_learn_until_ms = 0;
+        /* Chặn quét mở khóa 3.5s để thẻ vừa đưa ra/vào không bị hiểu nhầm là mở cửa */
+        g_state.suppress_auth_until_ms = app_now_ms() + 3500LL;
         xSemaphoreGiveRecursive(g_state.mutex);
 
         smart_door_update_lcd("DA DOC UID THE", uid_str);
         web_broadcast_rfid_learned(uid_str);
+        web_broadcast_full_state();
         s_feedback_active = true;
         s_feedback_until  = app_now_ms() + FEEDBACK_TIME_MS;
         return;
@@ -429,6 +432,7 @@ static void handle_pending_fp_enroll(void)
         return;
     }
     g_state.fp_enroll_pending = false;
+    g_state.fp_enroll_active = true;
     id = g_state.fp_enroll_id;
     strncpy(name, g_state.fp_enroll_name, sizeof(name) - 1);
     xSemaphoreGiveRecursive(g_state.mutex);
@@ -438,10 +442,15 @@ static void handle_pending_fp_enroll(void)
         smart_door_set_lock(false, false);
     }
 
+    web_broadcast_full_state();
     bool ok = as608_enroll(id, enroll_progress_cb, NULL);
+
+    /* Luôn đặt cờ chờ nhấc tay + chặn mở khóa 3s sau khi kết thúc enroll (kể cả khi lỗi/hết giờ) */
+    s_prev_fp_present = true;
+    xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+    g_state.fp_enroll_active = false;
+    g_state.suppress_auth_until_ms = app_now_ms() + 3000LL;
     if (ok) {
-        s_prev_fp_present = true;
-        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         g_state.hw.as608 = as608_is_ready();
         bool updated = false;
         for (size_t i = 0; i < g_state.fp_count; i++) {
@@ -460,10 +469,13 @@ static void handle_pending_fp_enroll(void)
             app_format_time(e->added_at, sizeof(e->added_at));
         }
         storage_save_fp();
-        xSemaphoreGiveRecursive(g_state.mutex);
-        smart_door_play_audio(TRACK_ENROLL_OK);
-        web_broadcast_full_state();
     }
+    xSemaphoreGiveRecursive(g_state.mutex);
+
+    if (ok) {
+        smart_door_play_audio(TRACK_ENROLL_OK);
+    }
+    web_broadcast_full_state();
 
     s_feedback_active = true;
     s_feedback_until  = app_now_ms() + FEEDBACK_TIME_MS;
@@ -622,6 +634,7 @@ void app_main(void)
         xSemaphoreGiveRecursive(g_state.mutex);
         if (learn_expired) {
             smart_door_update_lcd("HET GIO HOC THE", "QUAY LAI CHO...");
+            web_broadcast_full_state();
             s_feedback_active = true;
             s_feedback_until  = now + 2000;
         }
@@ -631,7 +644,7 @@ void app_main(void)
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         if (s_feedback_active && now >= s_feedback_until && !g_state.door_unlocked) {
             s_feedback_active = false;
-            if (g_state.lockout_until_ms <= now && !g_state.rfid_learn_mode) {
+            if (g_state.lockout_until_ms <= now && !g_state.rfid_learn_mode && !g_state.fp_enroll_pending) {
                 restore_idle = true;
             }
         }
@@ -640,10 +653,35 @@ void app_main(void)
             show_idle_screen();
         }
 
-        /* 5. Xử lý đăng ký vân tay từ Web (nếu đang chờ) */
+        /* 6. Xử lý đăng ký vân tay từ Web (chặn toàn bộ nhận diện mở cửa trong lúc đăng ký) */
         handle_pending_fp_enroll();
 
-        /* 6. Kiểm tra trạng thái tạm khóa chống dò mật khẩu (30s) */
+        /* 7. Nếu đang ở chế độ HỌC THẺ RFID: chỉ đọc thẻ học UID (hoặc nhấn 'C' để hủy),
+         *    TUYỆT ĐỐI KHÔNG chạy mở cửa bằng vân tay hay mã PIN */
+        bool in_rfid_learn = false;
+        bool suppress_auth = false;
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        in_rfid_learn = g_state.rfid_learn_mode;
+        suppress_auth = g_state.fp_enroll_pending || g_state.fp_enroll_active ||
+                        (now < g_state.suppress_auth_until_ms);
+        xSemaphoreGiveRecursive(g_state.mutex);
+
+        if (in_rfid_learn) {
+            if (g_state.hw.keypad && keypad4x4_get_key() == 'C') {
+                handle_keypad_char('C');
+            }
+            if ((now - last_rfid_ms) >= 150) {
+                last_rfid_ms = now;
+                poll_rfid();
+            }
+            goto loop_delay;
+        }
+
+        if (suppress_auth) {
+            goto loop_delay;
+        }
+
+        /* 8. Kiểm tra trạng thái tạm khóa chống dò mật khẩu (30s) */
         int64_t lockout_rem = 0;
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         if (g_state.lockout_until_ms > now) {
