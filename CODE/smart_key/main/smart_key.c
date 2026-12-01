@@ -56,7 +56,7 @@ void smart_door_play_audio(uint16_t track)
     xSemaphoreGiveRecursive(g_state.mutex);
 
     if (enabled && dfplayer_is_ready()) {
-        dfplayer_play_mp3(track);
+        dfplayer_play_track(track);
     }
 }
 

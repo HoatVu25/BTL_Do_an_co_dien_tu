@@ -412,7 +412,7 @@ void web_handle_command_json(const char *payload)
             if (t->valueint == 0) {
                 dfplayer_stop();
             } else if (t->valueint >= 1 && t->valueint <= 99) {
-                dfplayer_play_mp3((uint16_t)t->valueint);
+                dfplayer_play_track((uint16_t)t->valueint);
             }
         }
     } else if (strcmp(action, "SAVE_WIFI") == 0) {

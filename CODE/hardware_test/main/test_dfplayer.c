@@ -40,6 +40,7 @@ static void ensure_df_uart(void)
     s_df_inited = true;
     vTaskDelay(pdMS_TO_TICKS(1000));
     df_send(0x09, 0x0002); /* Chon TF/SD Card */
+    vTaskDelay(pdMS_TO_TICKS(200));
 }
 
 void run_test_dfplayer(void)
@@ -55,17 +56,24 @@ void run_test_dfplayer(void)
     /* Truy van so file tren the SD (CMD 0x48) de kiem tra phan hoi 2 chieu */
     uart_flush_input(DF_UART);
     df_send(0x48, 0x0000);
-    uint8_t rx[16];
+    uint8_t rx[32];
     int n = uart_read_bytes(DF_UART, rx, sizeof(rx), pdMS_TO_TICKS(500));
-    if (n >= 10 && rx[0] == 0x7E && rx[3] == 0x48) {
-        uint16_t files = (uint16_t)(((uint16_t)rx[5] << 8) | rx[6]);
-        printf("[DFPlayer] OK! Da nhan phan hoi UART2 -> Tim thay %u file tren the MicroSD.\n", files);
+    int files = -1;
+    for (int i = 0; i + 10 <= n; i++) {
+        if (rx[i] == 0x7E && rx[i + 3] == 0x48 && rx[i + 9] == 0xEF) {
+            files = (int)(((uint16_t)rx[i + 5] << 8) | rx[i + 6]);
+            break;
+        }
+    }
+    if (files >= 0) {
+        printf("[DFPlayer] OK! Da nhan phan hoi UART2 -> Tim thay %d file tren the MicroSD.\n", files);
     } else {
         printf("[DFPlayer] Khong nhan phan hoi truy van (van co the phat duoc neu TX OK, hoac kiem tra the SD FAT32).\n");
     }
 
     printf("Lenh:\n");
-    printf("  [1]..[8] Phat thu /mp3/0001.mp3 .. /mp3/0008.mp3\n");
+    printf("  [1]..[8] Phat thu bai 1..8 (CMD 0x03 - tuong thich moi the SD / clone)\n");
+    printf("  [n] / [p] Bai tiep theo / Bai truoc\n");
     printf("  [+] / [-] Tang / Giam am luong (hien tai: %d/30)\n", vol);
     printf("  [s] Dung phat | [q] Quay lai Menu\n");
     printf("====================================================================\n");
@@ -79,14 +87,22 @@ void run_test_dfplayer(void)
         }
         if (ch >= '1' && ch <= '8') {
             uint16_t trk = (uint16_t)(ch - '0');
-            printf("[DFPlayer] Dang phat /mp3/%04u.mp3 (am luong %d/30)...\n", trk, vol);
-            df_send(0x12, trk);
+            printf("[DFPlayer] Dang phat bai #%u (CMD 0x03, am luong %d/30)...\n", trk, vol);
+            df_send(0x03, trk);
+        } else if (ch == 'n' || ch == 'N') {
+            df_send(0x01, 0);
+            printf("[DFPlayer] Chuyen bai tiep theo (next)\n");
+        } else if (ch == 'p' || ch == 'P') {
+            df_send(0x02, 0);
+            printf("[DFPlayer] Quay lai bai truoc (prev)\n");
         } else if (ch == '+') {
             if (vol < 30) vol += 2;
+            if (vol > 30) vol = 30;
             df_send(0x06, (uint16_t)vol);
             printf("[DFPlayer] Am luong = %d/30\n", vol);
         } else if (ch == '-') {
             if (vol > 0) vol -= 2;
+            if (vol < 0) vol = 0;
             df_send(0x06, (uint16_t)vol);
             printf("[DFPlayer] Am luong = %d/30\n", vol);
         } else if (ch == 's' || ch == 'S') {

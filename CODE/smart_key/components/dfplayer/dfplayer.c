@@ -69,6 +69,7 @@ esp_err_t dfplayer_init(gpio_num_t rx_pin, gpio_num_t tx_pin)
     /* Chờ DFPlayer Mini khởi động ổn định nguồn & đọc thẻ MicroSD */
     vTaskDelay(pdMS_TO_TICKS(1000));
     dfplayer_send_cmd(0x09U, 0x0002U); /* Chọn nguồn phát: TF/MicroSD */
+    vTaskDelay(pdMS_TO_TICKS(200));
     dfplayer_set_volume(25);
 
     const int files = dfplayer_query_file_count();
