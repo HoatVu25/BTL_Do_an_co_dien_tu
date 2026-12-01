@@ -1,35 +1,44 @@
-# Thiết Kế Mô Hình 3D Hộp Điều Khiển Cửa Bảo Mật (Nhóm 13) - Bản v5.0
+# Thiết Kế Mô Hình 3D Hộp Điều Khiển Cửa Bảo Mật (Nhóm 13) — Bản v9.1
 
-Thư mục này chứa toàn bộ bản vẽ CAD 3D (`.STL`, `.SCAD`) đã được kiểm tra lại toàn diện theo đúng kích thước linh kiện thực tế và không gian đấu nối dây từ mạch PCB lên các module mặt trước.
-
----
-
-## 1. Danh sách các file trong thư mục
-
-| Tên file | Mô tả chi tiết |
-| :--- | :--- |
-| `HopDieuKhien_ThanDuoi_Base.stl` | **Thân hộp dưới** (`136 × 216 × 55 mm`, lòng trong `130 × 210 × 52 mm`, thành dày `3 mm`): tích hợp 4 trụ vít M3 + 4 gờ chữ L ôm bo PCB `100 × 100 mm`, 4 trụ bắt nắp M3 ở 4 góc, 4 lỗ vít treo tường M4 và 3 cổng luồn dây (cạnh dưới, mặt lưng `Ø18 mm` và vách hông phải `Ø8 mm` sang khóa chốt 12V). |
-| `HopDieuKhien_NapTruoc_Cover.stl` | **Nắp mặt trước mỏng `3.0 mm`** (`136 × 216 × 3.0 mm`) tiết kiệm tối đa nhựa in 3D, tích hợp **gờ ngàm định vị 4 cạnh** lọt vào thân hộp `2.5 mm`, khung kẹp chữ U cho **AS608 nằm dọc**, hốc định vị **RFID RC522**, cửa sổ **LCD 16x2** kèm 4 trụ M3 cao `5.5 mm`, và cửa sổ **Bàn phím 4×4** lắp từ mặt trong giấu kín đuôi PCB xanh 8 chân. |
-| `HopDieuKhien_LapRap_Full.stl` | Bản 3D lắp ráp tổng thể nguyên cụm (vỏ hộp + toàn bộ linh kiện + module I2C + đuôi PCB 8 chân của bàn phím 4×4) để kiểm tra không gian đi dây. |
-| `ThietKeHop_CuaBaoMat_Nhom13.scad` | Mã nguồn CAD tham số OpenSCAD (v5.0). |
+Bản **v9.1** hoàn thiện thiết kế vỏ in 3D (`148 × 216 × 75 mm`, in 2 lần trên bàn `220 × 220 mm` **KHÔNG CẦN SUPPORT**) với bố cục **3 hàng đối xứng**, **khắc chìm biểu tượng chạm thẻ RFID Mẫu 1** và **chuẩn hóa toàn bộ ốc vít về 2 cỡ phổ biến M2 & M3**:
+- **Hàng 1 (Trên giữa — `0, +66`):** **RFID RC522 (HW-126) xoay ngang (`60 × 40 mm`)** kèm **biểu tượng chạm thẻ RFID khắc chìm sâu `0.40 mm`** (khung thẻ bo góc `42 × 26 mm` + 4 vòng sóng không tiếp xúc EMVCo) ngay mặt trước, hàng 8 chân SPI bên phải (`+X`) **song song 100%** với giắc `J3` trên PCB!
+- **Hàng 2 (Giữa — `0, +8`):** **Màn hình LCD 16×2 I2C** (`TC1602A`, 4 trụ vít **M2** `75 × 31 mm`).
+- **Hàng 3 (Dưới — đối xứng 3 cụm):** **Vân tay AS608 trái bàn phím (`-52, -52`, nhô `+17 mm`, nẹp chặn lưng xoay dọc 2×M3 khe cáp mở phải)** | **Bàn phím 4×4 (`0, -52`, 4 rãnh oval M2 + tán)** | **Loa Oval 2415 (`+52, -52`, lưới 14 lỗ + nẹp 2×M2)**.
+- **Thân dưới (`Base`):** PCB KiCad thực tế `91.3 × 77.7 mm` (`Y = +14`, 4 trụ M3) + Khoang Khay Pin 3×18650 chân hàn (`82 × 63 mm` mở thoáng 2 đầu 46 mm tại `0, -69`, cách nẹp AS608 `+19.9 mm` theo chiều đứng `Z` và cách anten ESP32-S3 `> 115 mm`).
 
 ---
 
-## 2. Kết quả Recheck Kích Thước, Mối Nối Lắp Ghép & Không Gian Đấu Nối Dây (v5.0)
+## 1. Danh sách file trong thư mục
 
-1. **Cảm biến vân tay quang học AS608 (`20.5 × 55.0 × 21.0 mm`, dây 6 pin ở đuôi):**
-   - Lắp **nằm dọc áp mặt trong nắp** tại `(-32, +68)` mm $\rightarrow$ chỉ chiếm `21 mm` chiều sâu $Z$.
-   - Khoét cửa sổ mặt kính **`16.0 × 19.0 mm`** tại `(-32, +53)` mm (đầu vát hướng xuống dưới cho ngón tay đặt tự nhiên).
-   - Mặt trong nắp có **khung kẹp chữ U (`21.2 × 55.5 mm`, sâu `10 mm`)**, chừa hở hoàn toàn đầu trên (`Y = +95.5 mm`) cho bó dây 6 pin JST đi ra uốn xuống bo PCB.
-2. **Bàn phím cứng ma trận 4×4 (16 phím, khung đen `65 × 64 mm` + đuôi PCB xanh 8 chân dài `8.5 mm`):**
-   - Lắp kiểu **áp từ mặt trong nắp ra ngoài (Rear-mount)** tại `(0, -50)` mm: khoét cửa sổ mặt trước **`60.2 × 59.2 mm`** vừa khít khối nổi 16 phím, **che kín 100% đuôi PCB xanh 8 chân** bên trong hộp!
-   - 4 lỗ vít góc M2.5/M3 tâm **`59.5 × 58.5 mm`**.
-   - Phía dưới đuôi PCB xanh (`Y = -90.5 mm`) còn dư hẳn **`14.5 mm`** tới thành đáy hộp để hàn/cắm giắc 8 dây nối về PCB trung tâm.
-3. **Màn hình LCD 16×2 I2C (Bo `80 × 36 mm`, Bezel `71.3 × 26.3 mm` cao `8.5 mm`, module I2C mặt sau dày `11 mm`):**
-   - Đặt chính giữa tại `(0, +14)` mm, cửa sổ đục hở **`72.0 × 27.0 mm`**.
-   - 4 trụ vít M3 mặt trong nắp (tâm **`75.0 × 31.0 mm`**, cao **`5.5 mm`**) giúp phần khung bezel cao `8.5 mm` nhô vừa bằng phẳng với mặt nắp dày `3.0 mm`.
-   - Hai bên cạnh bo LCD còn dư **`25.0 mm`** mỗi bên — dư sức cắm 4 đầu dây Dupont cái vào chân I2C PCF8574 mà không bị gập/cấn thành hộp.
-4. **Mối nối lắp ghép Nắp ↔ Thân hộp & Khoang đấu nối dây từ PCB `100 × 100 mm`:**
-   - Nắp có **gờ ngàm định vị 4 cạnh** lọt vào lòng thân hộp `2.5 mm` + **4 vít góc M3** vặn vào 4 trụ góc tại `(±60.5, ±100.5)` mm.
-   - Mạch PCB `100 × 100 mm` đặt ở đáy tại `(0, -36)` mm (còn dư **`15 mm`** mỗi bên hông để gom dây).
-   - **Khoang trống chiều sâu $Z$:** Thân dưới sâu `55 mm` (lòng `52 mm`). Sau khi trừ trụ đỡ + PCB + ESP32/Relay (`~23 mm`) và phần thò xuống của linh kiện trên nắp (`10–21 mm`), vẫn còn **`10–20 mm` khoảng không tự do ở giữa hộp** để đấu nối toàn bộ dây bus (Keypad 8 dây, LCD 4 dây, RC522 7 dây, AS608 6 dây) mà đóng nắp vẫn nhẹ nhàng không cấn.
+| Tên file | Mô tả chi tiết | Kích thước phủ bì (mm) |
+| :--- | :--- | :---: |
+| `HopDieuKhien_ThanDuoi_Base.stl` | **Thân hộp dưới sâu `72 mm`** (lòng `142 × 210 × 69 mm`): 4 trụ ốc PCB chuẩn KiCad (`86.4×72.7 mm`, M3), khoang **Khay pin 3×18650** (`82×63 mm` mở 2 đầu 46 mm), 4 móc buộc dây rút, 4 trụ góc M3, 4 lỗ treo tường M4 và 4 cổng luồn dây (`J8 Lock`, `J4 INPUT`, `J1 UART0`, lưng `Ø18`). | `148.0 × 216.0 × 72.0` |
+| `HopDieuKhien_NapTruoc_Cover.stl` | **Nắp mặt trước `3.0 mm`** (mặt ngoài phẳng `Z=3.0 mm` in úp không support): **khắc chìm biểu tượng thẻ & 4 sóng RFID sâu `0.40 mm`** + khung & 4 trụ **M2** cho RFID RC522 xoay ngang (`0,+66`), cửa sổ & 4 trụ **M2** LCD 16×2, ống lồng AS608 (`-52,-52`, nhô `+17 mm`, 2 trụ **M3** xoay dọc), cửa sổ & 4 rãnh oval **M2** bàn phím 4×4, lưới 14 lỗ & hốc Loa 2415 (`+52,-52`, 2 trụ **M2**). | `148.0 × 216.0 × 28.1` |
+| `NepGiu_AS608_Bracket.stl` | **Tấm chặn lưng AS608 xoay dọc** có khe chữ U mở sang phải (`+X`) cho cáp 8-pin JST-ZH đi thẳng về `J5`, bắt **2 vít M3**. | `24.0 × 44.0 × 4.0` |
+| `NepGiu_Loa2415_Bracket.stl` | **Thanh nẹp giữ Loa Oval 2415**, bắt **2 vít M2** ép sát loa vào lưới thoát âm 14 lỗ. | `29.8 × 9.0 × 3.8` |
+| `HopDieuKhien_LapRap_Full.stl` | **Bản lắp ráp tổng thể 3D** gồm vỏ hộp + 2 nẹp + linh kiện mô phỏng (chỉ đối chiếu, không in). | `148.0 × 216.0 × 92.0` |
+| `ThietKeHop_CuaBaoMat_Nhom13.scad` | Mã nguồn OpenSCAD tham số **v9.1**. | — |
+| `viewer_3d.html` + `mo_trinh_xem_3d.bat` | Trình xem 3D tương tác: cắt lớp X/Y/Z, đo mm, mô phỏng 31 sợi dây nối thật + Live Watch. | — |
+
+---
+
+## 2. Danh sách ốc vít cần chuẩn bị (Chỉ dùng đúng 2 cỡ M2 & M3)
+
+| Hạng mục | Số lượng | Cỡ ốc & loại đầu vít | Lưu ý lắp ráp |
+| :--- | :---: | :--- | :--- |
+| **Đóng nắp hộp (4 góc)** | **4 con** | **`M3 × 10~12 mm`** đầu côn (vát chìm) | Lọt phẳng vào 4 lỗ vát chìm mặt trước nắp. |
+| **Mạch PCB chính** | **4 con** | **`M3 × 6 mm`** đầu dù | Không dùng dài hơn `6 mm` để tránh chạm đáy hộp. |
+| **Nẹp chặn lưng AS608** | **2 con** | **`M3 × 10~12 mm`** đầu dù | Bắt vào 2 trụ dọc ống lồng chống tụt cảm biến. |
+| **Module RFID RC522** | **4 con** | **`M2 × 4~5 mm`** đầu dù (+ 2 long đen M2) | **Lưu ý ngắn `4–5 mm`** (không dùng `≥ 6 mm` kẻo thủng mặt trước!). Lót 2 long đen M2 ở 2 lỗ to `Ø3.1 mm` phía anten. |
+| **Màn hình LCD 16×2** | **4 con** | **`M2 × 6~8 mm`** đầu dù | Lỗ mù sâu `7.3 mm` + PCB `1.6 mm`. |
+| **Bàn phím cứng 4×4** | **4 bộ** | **`M2 × 10~12 mm`** đầu dù (`≤ Ø4.4 mm`) **+ 4 đai ốc M2** | Bắt xuyên từ mặt trước + lót 4 long đen M2 dưới tán sau nếu lỗ phím to `Ø3 mm`. |
+| **Nẹp giữ Loa Oval 2415** | **2 con** | **`M2 × 8 mm`** đầu dù | Xuyên nẹp `3 mm` + ăn vào trụ nắp `5 mm`. |
+| *Treo cửa / Khay pin (tùy chọn)* | *4 M4 + 4~6 dây rút* | *`4 × Vít M4 đầu côn` + dây rút nhựa 3 mm* | *Gắn hộp lên cửa và buộc gọn dây vào 4 móc cầu + giữ khay pin.* |
+
+---
+
+## 3. Hướng dẫn in 3D (Vừa bàn in `220 × 220 mm`, KHÔNG CẦN SUPPORT)
+
+- **Thông số in khuyến nghị:** PLA/PETG, layer **`0.20 mm`**, `3 walls`, `Infill 20%`, **Support: OFF**.
+- **Lần in 1 (`Thân dưới + 2 Nẹp`):** Xếp `Base` + `NepGiu_AS608_Bracket` + `NepGiu_Loa2415_Bracket` cạnh nhau (`~178 × 216 mm`).
+- **Lần in 2 (`Nắp mặt trước`):** **Lật úp 180°** `Cover` cho mặt trước (`Z = +3.0 mm`) áp phẳng xuống bàn in `Z = 0` → biểu tượng RFID khắc chìm `0.40 mm` (2 lớp), ống lồng AS608, lưới loa 14 lỗ và mọi trụ vít in sắc nét không cần support.

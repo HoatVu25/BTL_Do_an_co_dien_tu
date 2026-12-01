@@ -1,0 +1,2529 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trình Theo Dõi & Kiểm Tra File In 3D — Nhóm 13 (v9.1)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-canvas: #0d121c;
+      --panel: rgba(15, 21, 32, 0.90);
+      --panel-solid: #111827;
+      --card: rgba(255, 255, 255, 0.04);
+      --card-hover: rgba(255, 255, 255, 0.075);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.15);
+      --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    body.light {
+      --bg: #f1f5f9;
+      --bg-canvas: #e8eef6;
+      --panel: rgba(255, 255, 255, 0.92);
+      --panel-solid: #ffffff;
+      --card: rgba(15, 23, 42, 0.035);
+      --card-hover: rgba(15, 23, 42, 0.07);
+      --border: rgba(15, 23, 42, 0.12);
+      --border-strong: rgba(15, 23, 42, 0.24);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #viewport {
+      position: fixed; inset: 0;
+      width: 100vw; height: 100vh;
+      background: radial-gradient(circle at 55% 45%, var(--bg-canvas) 0%, var(--bg) 100%);
+    }
+    #viewport canvas { display: block; outline: none; }
+    #viewport.ruler-active { cursor: crosshair; }
+
+    /* Top Bar */
+    .topbar {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 12px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 200px;
+    }
+    .brand-text { min-width: 0; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px;
+      flex-shrink: 0; letter-spacing: -0.03em;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+    }
+    .brand-text h1 {
+      font-size: 13.5px; font-weight: 700; line-height: 1.2;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .brand-text p {
+      font-size: 11px; color: var(--text-muted); margin-top: 1px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .mode-pills {
+      display: flex; align-items: center; gap: 4px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 3px; border-radius: 10px;
+    }
+    .mode-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      font-family: var(--font); font-size: 12px; font-weight: 600;
+      padding: 6px 11px; border-radius: 7px; cursor: pointer;
+      transition: all 0.16s ease; white-space: nowrap;
+    }
+    .mode-btn:hover { color: var(--text); background: var(--card-hover); }
+    .mode-btn.active {
+      background: var(--accent); color: #fff;
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+    }
+
+    .topbar-actions {
+      display: flex; align-items: center; gap: 7px; flex-shrink: 0;
+    }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card); color: var(--text-muted);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .status-pill.live { border-color: rgba(34, 197, 94, 0.45); background: var(--success-soft); color: var(--success); }
+    .status-pill.offline { border-color: rgba(245, 158, 11, 0.4); background: var(--warn-soft); color: var(--warn); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status-pill.live .dot { animation: pulse 1.8s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      font-family: var(--font); font-size: 12px; font-weight: 600;
+      padding: 6px 11px; border-radius: var(--radius-sm); cursor: pointer;
+      transition: all 0.15s ease; white-space: nowrap;
+    }
+    .btn:hover { background: var(--card-hover); border-color: var(--border-strong); }
+    .btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .btn.icon-only { width: 32px; height: 32px; padding: 0; }
+    .btn.sm { padding: 4px 8px; font-size: 11px; }
+
+    /* Left Sidebar */
+    .sidebar {
+      position: fixed; top: 72px; left: 12px; bottom: 12px; width: 328px; z-index: 25;
+      display: flex; flex-direction: column;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      transition: transform 0.22s ease, opacity 0.22s ease;
+      overflow: hidden;
+    }
+    .sidebar.collapsed { transform: translateX(-348px); opacity: 0; pointer-events: none; }
+
+    .sidebar-toggle {
+      position: fixed; top: 76px; left: 12px; z-index: 24;
+      display: none;
+    }
+    .sidebar.collapsed + .sidebar-toggle { display: inline-flex; }
+
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      font-family: var(--font); font-size: 11.5px; font-weight: 600;
+      padding: 10px 6px; cursor: pointer; position: relative;
+      transition: color 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); }
+    .tab-btn.active::after {
+      content: ''; position: absolute; left: 12px; right: 12px; bottom: 0;
+      height: 2px; background: var(--accent); border-radius: 2px 2px 0 0;
+    }
+
+    .tab-content {
+      flex: 1; overflow-y: auto; padding: 12px;
+      display: none; flex-direction: column; gap: 12px;
+    }
+    .tab-content.active { display: flex; }
+    .tab-content::-webkit-scrollbar { width: 6px; }
+    .tab-content::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--text-muted);
+    }
+
+    /* Part Row */
+    .part-item {
+      border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px;
+      background: rgba(0, 0, 0, 0.12);
+      display: flex; flex-direction: column; gap: 6px;
+      transition: border-color 0.15s;
+    }
+    body.light .part-item { background: rgba(255, 255, 255, 0.65); }
+    .part-item.updated { border-color: var(--success); box-shadow: 0 0 0 2px var(--success-soft); }
+    .part-top { display: flex; align-items: center; gap: 7px; }
+    .part-eye {
+      width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); cursor: pointer;
+      display: grid; place-items: center; flex-shrink: 0; font-size: 12px;
+    }
+    .part-eye.off { opacity: 0.4; }
+    .part-color {
+      width: 22px; height: 22px; border: none; background: transparent; cursor: pointer;
+      border-radius: 5px; padding: 0; flex-shrink: 0;
+    }
+    .part-meta { flex: 1; min-width: 0; }
+    .part-name {
+      font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .part-sub {
+      font-family: var(--mono); font-size: 10.5px; color: var(--text-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .part-controls {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .part-controls span:first-child { font-size: 10.5px; color: var(--text-dim); white-space: nowrap; flex-shrink: 0; }
+    .part-controls span:last-child { font-size: 10.5px; color: var(--text-dim); width: 34px; flex-shrink: 0; }
+
+    /* Sliders */
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 5px;
+      border-radius: 99px; background: var(--border-strong); outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--accent); border: 2px solid #fff;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .control-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px;
+    }
+    .control-row label { color: var(--text-muted); font-size: 11.5px; font-weight: 500; }
+    .mono-val { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--accent); }
+
+    .btn-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    }
+    .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .btn-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+
+    select {
+      width: 100%; padding: 6px 8px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--panel-solid); color: var(--text);
+      font-family: var(--font); font-size: 12px; outline: none; cursor: pointer;
+    }
+
+    /* Stats Cards */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px;
+    }
+    .kpi {
+      padding: 8px 9px; border-radius: 8px;
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.12);
+    }
+    body.light .kpi { background: rgba(255, 255, 255, 0.7); }
+    .kpi-label { font-size: 10.5px; color: var(--text-muted); }
+    .kpi-val { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .kpi-sub { font-size: 10px; color: var(--text-dim); margin-top: 1px; }
+
+    .fit-banner {
+      padding: 8px 10px; border-radius: 8px; font-size: 11.5px; line-height: 1.45;
+      border: 1px solid transparent;
+    }
+    .fit-banner.ok { background: var(--success-soft); border-color: rgba(34, 197, 94, 0.35); color: var(--success); }
+    .fit-banner.warn { background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.4); color: var(--warn); }
+
+    .stat-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .stat-table th, .stat-table td {
+      padding: 5px 4px; text-align: left; border-bottom: 1px solid var(--border);
+    }
+    .stat-table th { color: var(--text-dim); font-weight: 600; font-size: 10.5px; }
+    .stat-table td.num { font-family: var(--mono); text-align: right; }
+
+    /* Changelog */
+    .log-list { display: flex; flex-direction: column; gap: 6px; max-height: 170px; overflow-y: auto; }
+    .log-item {
+      font-size: 11px; padding: 6px 8px; border-radius: 7px;
+      background: rgba(0, 0, 0, 0.15); border-left: 3px solid var(--accent);
+      line-height: 1.4;
+    }
+    body.light .log-item { background: rgba(15, 23, 42, 0.04); }
+    .log-time { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+
+    /* SCAD params & Checklist */
+    .param-row {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
+      padding: 5px 6px; border-radius: 6px; font-size: 11.5px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .param-row:last-child { border-bottom: none; }
+    .param-key { font-family: var(--mono); font-weight: 600; color: var(--accent); font-size: 11px; }
+    .param-val { font-family: var(--mono); font-weight: 600; }
+    .param-note { font-size: 10.5px; color: var(--text-dim); margin-top: 2px; line-height: 1.35; }
+
+    .check-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 6px 7px; border-radius: 7px; cursor: pointer;
+      font-size: 11.5px; line-height: 1.4; transition: background 0.15s;
+    }
+    .check-item:hover { background: var(--card-hover); }
+    .check-item input { margin-top: 2px; accent-color: var(--success); cursor: pointer; }
+    .check-item.done span { text-decoration: line-through; color: var(--text-dim); }
+
+    /* Interactive Wire Harness Legend */
+    .wire-item {
+      display: flex; align-items: center; gap: 7px;
+      padding: 5px 7px; border-radius: 7px;
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.12);
+      cursor: pointer; transition: all 0.14s ease; font-size: 11px;
+    }
+    body.light .wire-item { background: rgba(255, 255, 255, 0.72); }
+    .wire-item:hover { border-color: var(--accent); background: var(--card-hover); }
+    .wire-item.active { border-color: var(--accent); background: var(--accent-soft); }
+    .wire-swatch { width: 10px; height: 26px; border-radius: 4px; flex-shrink: 0; }
+    .wire-info { flex: 1; min-width: 0; }
+    .wire-title { font-weight: 600; font-size: 11.5px; display: flex; justify-content: space-between; gap: 6px; }
+    .wire-pins { font-family: var(--mono); font-size: 9.8px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+
+    /* Bottom Floating Dock */
+    .bottom-dock {
+      position: fixed; bottom: 14px; left: calc(352px + (100vw - 352px - 230px) / 2);
+      transform: translateX(-50%); z-index: 25;
+      display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; justify-content: center;
+      padding: 5px 8px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      transition: left 0.22s ease;
+    }
+    .bottom-dock .btn.sm { padding: 4px 7px; font-size: 11px; }
+    body.sidebar-closed .bottom-dock { left: 50%; }
+    .dock-sep { width: 1px; height: 18px; background: var(--border-strong); margin: 0 2px; flex-shrink: 0; }
+
+    /* Bottom-right HUD */
+    .hud {
+      position: fixed; bottom: 14px; right: 14px; z-index: 25;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+      pointer-events: none;
+    }
+    .hud-card {
+      pointer-events: auto;
+      background: var(--panel); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 11px; box-shadow: var(--shadow);
+      font-family: var(--mono); font-size: 11px; color: var(--text-muted);
+    }
+    .hud-card strong { color: var(--text); }
+    .measure-card {
+      border-color: rgba(56, 189, 248, 0.5);
+      min-width: 220px;
+    }
+    .measure-dist { font-size: 15px; font-weight: 700; color: var(--accent); margin: 2px 0; }
+
+    /* 3D Annotations Overlay */
+    #annotationsLayer {
+      position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden;
+    }
+    .pin {
+      position: absolute; transform: translate(-50%, -100%);
+      pointer-events: auto; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 8px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      font-size: 10.5px; font-weight: 600; white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      transition: transform 0.12s, background 0.12s;
+    }
+    .pin:hover { background: #0284c7; transform: translate(-50%, -108%) scale(1.04); z-index: 20; }
+    .pin::after {
+      content: ''; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%);
+      width: 6px; height: 6px; border-radius: 50%; background: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(15,23,42,0.9);
+    }
+
+    /* Dropzone overlay */
+    #dropOverlay {
+      position: fixed; inset: 0; z-index: 100;
+      display: none; place-items: center;
+      background: rgba(11, 15, 23, 0.78);
+      backdrop-filter: blur(8px);
+    }
+    #dropOverlay.show { display: grid; }
+    .drop-box {
+      border: 2px dashed var(--accent); border-radius: 18px;
+      padding: 40px 56px; text-align: center;
+      background: var(--panel);
+    }
+    .drop-box h2 { font-size: 18px; margin-bottom: 6px; }
+    .drop-box p { font-size: 13px; color: var(--text-muted); }
+
+    /* Toast */
+    #toast {
+      position: fixed; top: 72px; right: 14px; z-index: 90;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast-msg {
+      background: var(--panel-solid); color: var(--text);
+      border: 1px solid var(--border-strong); border-left: 4px solid var(--accent);
+      padding: 10px 14px; border-radius: 10px; font-size: 12px;
+      box-shadow: var(--shadow); max-width: 340px; line-height: 1.4;
+      animation: slideIn 0.2s ease;
+    }
+    .toast-msg.ok { border-left-color: var(--success); }
+    .toast-msg.warn { border-left-color: var(--warn); }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+
+    /* Loading overlay */
+    #loader {
+      position: fixed; inset: 0; z-index: 80;
+      display: grid; place-items: center;
+      background: var(--bg); transition: opacity 0.3s ease;
+    }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+    .loader-box { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .spinner {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 3px solid var(--border-strong); border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Switch */
+    .switch {
+      position: relative; width: 34px; height: 19px; display: inline-block; flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-sw {
+      position: absolute; inset: 0; background: var(--border-strong); border-radius: 99px;
+      cursor: pointer; transition: 0.18s;
+    }
+    .slider-sw::before {
+      content: ''; position: absolute; left: 2.5px; top: 2.5px;
+      width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: 0.18s;
+    }
+    .switch input:checked + .slider-sw { background: var(--accent); }
+    .switch input:checked + .slider-sw::before { transform: translateX(15px); }
+
+    @media (max-width: 1180px) {
+      .brand-text p { display: none; }
+      .bottom-dock { left: 50%; flex-wrap: wrap; max-width: calc(100vw - 24px); }
+    }
+    @media (max-width: 900px) {
+      .sidebar { width: 290px; }
+    }
+  </style>
+  <script src="stl_snapshot.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loader">
+    <div class="loader-box">
+      <div class="spinner"></div>
+      <div style="font-size: 13px; font-weight: 600;" id="loaderText">Đang nạp mô hình 3D STL...</div>
+      <div style="font-size: 11px; color: var(--text-muted);">Hộp Điều Khiển Cửa Bảo Mật — Nhóm 13 (v8.0)</div>
+    </div>
+  </div>
+
+  <div id="viewport"></div>
+  <div id="annotationsLayer"></div>
+  <div id="toast"></div>
+
+  <div id="dropOverlay">
+    <div class="drop-box">
+      <h2>Thả file <code>.stl</code> hoặc <code>.scad</code> vào đây</h2>
+      <p>Hệ thống sẽ tự động nhận diện (Base, Cover, Bracket, Full) và cập nhật mô hình 3D ngay lập tức</p>
+    </div>
+  </div>
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <button class="btn icon-only" id="btnToggleSidebar" title="Ẩn/hiện bảng điều khiển (B)">☰</button>
+      <div class="brand-icon">3D</div>
+      <div class="brand-text">
+        <h1>Theo Dõi In 3D — Hộp Cửa Bảo Mật (Nhóm 13)</h1>
+        <p>148 × 216 × 75 mm • OpenSCAD v9.1 • Khắc sóng RFID • AS608 trái phím • Chuẩn ốc M2/M3</p>
+      </div>
+    </div>
+
+    <div class="mode-pills" id="modePills">
+      <button class="mode-btn active" data-mode="assembled">Lắp ráp</button>
+      <button class="mode-btn" data-mode="explode">Tách lớp</button>
+      <button class="mode-btn" data-mode="print">Bàn in 3D</button>
+      <button class="mode-btn" data-mode="full">Full STL</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="status-pill offline" id="liveBadge" title="Bật/tắt tự động theo dõi file thay đổi">
+        <span class="dot"></span>
+        <span id="liveBadgeText">Đang kiểm tra...</span>
+      </button>
+      <button class="btn primary" id="btnLoadFiles" title="Chọn 1 hoặc nhiều file .stl / .scad mới vừa xuất từ OpenSCAD">
+        ⬆ Nạp file mới
+      </button>
+      <input type="file" id="fileInput" accept=".stl,.scad" multiple style="display:none" />
+      <button class="btn icon-only" id="btnTheme" title="Đổi giao diện Sáng / Tối">☀</button>
+    </div>
+  </header>
+
+  <!-- Left Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="parts">Chi tiết 3D</button>
+      <button class="tab-btn" data-tab="stats">Thống kê In</button>
+      <button class="tab-btn" data-tab="scad">Thông số</button>
+    </div>
+
+    <!-- TAB 1: PARTS & CONTROLS -->
+    <div class="tab-content active" id="tab-parts">
+      <div class="section">
+        <div class="section-head">
+          <span>Các file STL in 3D</span>
+          <button class="btn sm" id="btnShowAll">Hiện hết</button>
+        </div>
+        <div id="partsList" style="display:flex; flex-direction:column; gap:7px;"></div>
+      </div>
+
+      <div class="section" id="printLayoutBox" style="display:none;">
+        <div class="section-head"><span>Bố trí trên bàn in</span></div>
+        <div class="btn-grid-3" id="printJobBtns">
+          <button class="btn sm active" data-job="all">Tất cả</button>
+          <button class="btn sm" data-job="base">Thân + 2 Nẹp</button>
+          <button class="btn sm" data-job="cover">Chỉ Nắp</button>
+        </div>
+        <div class="control-row">
+          <label for="bedSizeSelect">Khổ bàn in máy 3D</label>
+          <select id="bedSizeSelect" style="width: 150px;">
+            <option value="220">220 × 220 (Ender 3)</option>
+            <option value="256">256 × 256 (Bambu A1)</option>
+            <option value="300">300 × 300 (CR-10)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head"><span>Linh kiện & Tách lớp</span></div>
+        <div class="control-row">
+          <label>Hiện linh kiện ảo (PCB, Pin, Loa, AS608...)</label>
+          <label class="switch">
+            <input type="checkbox" id="chkComponents" checked />
+            <span class="slider-sw"></span>
+          </label>
+        </div>
+        <div class="control-row">
+          <label>Hiện 7 bó dây nối thật (31 sợi + giắc)</label>
+          <label class="switch">
+            <input type="checkbox" id="chkWires" checked />
+            <span class="slider-sw"></span>
+          </label>
+        </div>
+        <div id="wireLegendBox" style="display:flex; flex-direction:column; gap:5px; margin-top:2px;"></div>
+        <div class="control-row">
+          <label>Hiện khung bàn in 3D</label>
+          <label class="switch">
+            <input type="checkbox" id="chkBed" checked />
+            <span class="slider-sw"></span>
+          </label>
+        </div>
+        <div class="control-row">
+          <label>Độ tách lớp (Explode)</label>
+          <span class="mono-val" id="valExplode">0%</span>
+        </div>
+        <input type="range" id="rngExplode" min="0" max="100" value="0" />
+      </div>
+
+      <div class="section">
+        <div class="section-head"><span>Chế độ hiển thị</span></div>
+        <div class="btn-grid" id="shadingBtns">
+          <button class="btn sm active" data-shade="solid">Đặc</button>
+          <button class="btn sm" data-shade="xray">X-Ray</button>
+          <button class="btn sm" data-shade="wire">Lưới</button>
+          <button class="btn sm" data-shade="edges">Cạnh</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <span>Mặt cắt kiểm tra bên trong</span>
+          <button class="btn sm" id="btnFlipClip" title="Đảo phía bị cắt">Đảo cắt</button>
+        </div>
+        <div class="btn-grid" id="clipAxisBtns">
+          <button class="btn sm active" data-axis="none">Tắt</button>
+          <button class="btn sm" data-axis="x">Cắt X</button>
+          <button class="btn sm" data-axis="y">Cắt Y</button>
+          <button class="btn sm" data-axis="z">Cắt Z</button>
+        </div>
+        <div id="clipSliderWrap" style="display:none; flex-direction:column; gap:5px;">
+          <div class="control-row">
+            <label id="clipAxisLabel">Vị trí cắt</label>
+            <span class="mono-val" id="valClip">0.0 mm</span>
+          </div>
+          <input type="range" id="rngClip" min="-110" max="110" step="0.5" value="0" />
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: PRINT STATS & TRACKER -->
+    <div class="tab-content" id="tab-stats">
+      <div class="fit-banner ok" id="fitBanner">Đang tính kích thước bàn in...</div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Tổng nhựa PLA ước tính</div>
+          <div class="kpi-val" id="kpiWeight">— g</div>
+          <div class="kpi-sub" id="kpiVol">Thể tích đặc: — cm³</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Chi phí & Thời gian in</div>
+          <div class="kpi-val" id="kpiCost">— đ</div>
+          <div class="kpi-sub" id="kpiTime">~ — giờ (0.2mm)</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head"><span>Cài đặt Slicer ước tính</span></div>
+        <div class="control-row">
+          <label>Mật độ ruột (Infill)</label>
+          <span class="mono-val" id="valInfill">20%</span>
+        </div>
+        <input type="range" id="rngInfill" min="10" max="100" step="5" value="20" />
+        <div class="control-row">
+          <label>Đơn giá nhựa PLA (đ / kg)</label>
+          <select id="selPrice" style="width: 130px;">
+            <option value="280000">280.000 đ/kg</option>
+            <option value="350000" selected>350.000 đ/kg</option>
+            <option value="450000">450.000 đ/kg</option>
+            <option value="600000">600.000 đ/kg (PETG)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head"><span>Chi tiết từng file STL</span></div>
+        <table class="stat-table" id="statsTable">
+          <thead>
+            <tr>
+              <th>Chi tiết</th>
+              <th style="text-align:right">Kích thước (mm)</th>
+              <th style="text-align:right">PLA</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <span>Nhật ký theo dõi thay đổi</span>
+          <button class="btn sm" id="btnManualReload">↻ Quét lại</button>
+        </div>
+        <div class="log-list" id="changeLog"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: SCAD PARAMS & CHECKLIST -->
+    <div class="tab-content" id="tab-scad">
+      <div class="section">
+        <div class="section-head">
+          <span>Checklist kiểm tra trước khi in</span>
+          <span class="mono-val" id="checkProgress">0/7</span>
+        </div>
+        <div id="checklistBox" style="display:flex; flex-direction:column; gap:3px;"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <span>Thông số từ file .scad</span>
+          <span style="font-size:10px; color:var(--text-dim);">đơn vị: mm</span>
+        </div>
+        <div id="scadParams" style="display:flex; flex-direction:column; gap:2px;"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Camera & Tools Dock -->
+  <div class="bottom-dock">
+    <button class="btn sm" data-cam="iso">ISO</button>
+    <button class="btn sm" data-cam="front">Mặt trước</button>
+    <button class="btn sm" data-cam="back">Mặt lưng</button>
+    <button class="btn sm" data-cam="top">Từ trên</button>
+    <button class="btn sm" data-cam="side">Hông phải</button>
+    <button class="btn sm" data-cam="inside">Mặt trong nắp</button>
+    <div class="dock-sep"></div>
+    <button class="btn sm" id="btnRuler" title="Click 2 điểm bất kỳ trên mô hình 3D để đo mm (Phím R)">📏 Đo mm</button>
+    <button class="btn sm" id="btnPins" title="Bật/tắt nhãn chú thích linh kiện 3D">🏷 Chú thích</button>
+    <button class="btn sm" id="btnResetView" title="Căn giữa lại toàn bộ mô hình">⌖ Căn giữa</button>
+    <button class="btn sm" id="btnScreenshot" title="Lưu ảnh chụp màn hình 3D dạng PNG">📷 Chụp ảnh</button>
+  </div>
+
+  <!-- Bottom-Right HUD -->
+  <div class="hud">
+    <div class="hud-card measure-card" id="measureHud" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span style="color:var(--accent); font-weight:700;">THƯỚC ĐO 3D (CAD mm)</span>
+        <button class="btn sm" id="btnClearMeasure" style="padding:2px 6px;">Xóa</button>
+      </div>
+      <div class="measure-dist" id="measureDist">Click điểm 1 trên mô hình...</div>
+      <div id="measureDelta" style="font-size:10.5px; color:var(--text-muted);">ΔX: — | ΔY: — | ΔZ: —</div>
+    </div>
+    <div class="hud-card" id="cursorHud">
+      CAD: <strong>X: —</strong> &nbsp;<strong>Y: —</strong> &nbsp;<strong>Z: —</strong> mm
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+    // =========================================================================
+    // CONFIG & PART DEFINITIONS
+    // =========================================================================
+    const PART_DEFS = [
+      {
+        id: 'base',
+        file: 'HopDieuKhien_ThanDuoi_Base.stl',
+        label: 'Thân hộp dưới (Base)',
+        printable: true,
+        color: '#3b4758',
+        roughness: 0.55,
+        metalness: 0.08,
+        visible: true,
+        opacity: 1.0,
+      },
+      {
+        id: 'cover',
+        file: 'HopDieuKhien_NapTruoc_Cover.stl',
+        label: 'Nắp mặt trước (Cover)',
+        printable: true,
+        color: '#e2e8f0',
+        roughness: 0.45,
+        metalness: 0.05,
+        visible: true,
+        opacity: 1.0,
+      },
+      {
+        id: 'bracket',
+        file: 'NepGiu_AS608_Bracket.stl',
+        label: 'Nẹp giữ AS608 (M3)',
+        printable: true,
+        color: '#f59e0b',
+        roughness: 0.48,
+        metalness: 0.05,
+        visible: true,
+        opacity: 1.0,
+      },
+      {
+        id: 'speaker_bracket',
+        file: 'NepGiu_Loa2415_Bracket.stl',
+        label: 'Nẹp giữ Loa 2415 (M2)',
+        printable: true,
+        color: '#14b8a6',
+        roughness: 0.48,
+        metalness: 0.05,
+        visible: true,
+        opacity: 1.0,
+      },
+      {
+        id: 'full',
+        file: 'HopDieuKhien_LapRap_Full.stl',
+        label: 'Lắp ráp tổng thể (Full)',
+        printable: false,
+        color: '#64748b',
+        roughness: 0.5,
+        metalness: 0.08,
+        visible: false,
+        opacity: 1.0,
+      },
+    ];
+
+    const CHECKLIST_ITEMS = [
+      { id: 'c1', text: 'Khắc chìm RFID Mẫu 1 (khung thẻ 42×26 + 4 sóng NFC) sâu 0.4 mm trên mặt trước — in úp không support' },
+      { id: 'c2', text: 'RFID RC522 xoay ngang (60×40mm): 8 chân SPI bên phải (+X) song song J3 + 4 trụ ốc M2 (M2×4~5mm)' },
+      { id: 'c3', text: 'AS608 trái bàn phím (-52,-52, nhô +17mm) + nẹp chặn lưng xoay dọc 2×M3 (khe cáp mở phải +X)' },
+      { id: 'c4', text: 'Toàn bộ 14 vị trí linh kiện nắp dùng ốc M2 (RFID/LCD/Loa/Phím) + 10 vị trí chịu lực dùng M3' },
+      { id: 'c5', text: '4 trụ ốc PCB chuẩn KiCad 86.4 × 72.7 mm (M3×6) + Khay Pin 3×18650 (0,-69) cách AS608 +19.9 mm' },
+      { id: 'c6', text: 'Loa Oval 2415 (+52,-52) lưới 14 lỗ & nẹp 2×M2; 4 rãnh oval M2 đáy phẳng + tán cho bàn phím 4×4' },
+      { id: 'c7', text: 'Lật úp nắp (Z=0) in không support, vừa bàn 220×220 mm (Lần 1: Thân+2 Nẹp, Lần 2: Nắp)' },
+    ];
+
+    const ANNOTATIONS = [
+      { label: 'RFID RC522 Xoay ngang (8 chân phải +X)', cad: [0, 66, 76], group: 'lid' },
+      { label: 'LCD 16×2 I2C (3.8cm tới J2)', cad: [0, 8, 76], group: 'lid' },
+      { label: 'AS608 Trái phím (Nhô +17mm)', cad: [-52, -52, 92], group: 'lid' },
+      { label: 'Nẹp dọc AS608 (2×M3, khe phải)', cad: [-52, -52, 44], group: 'bracket' },
+      { label: 'Keypad 4×4 (5.9cm tới J6)', cad: [0, -52, 76], group: 'lid' },
+      { label: 'Loa Oval 2415 (4.3cm tới J7)', cad: [52, -52, 76], group: 'lid' },
+      { label: 'PCB KiCad 91.3×77.7 (Nửa trên)', cad: [0, 14, 18], group: 'pcb' },
+      { label: 'Khay Pin 3×18650 (Cách AS608 +19.9mm)', cad: [0, -69, 23], group: 'pcb' },
+      { label: 'Lỗ khóa J8 (Hông trái Ø8.5)', cad: [-74, 39.5, 22], group: 'base' },
+      { label: 'Lỗ cáp nạp J1 (Hông phải Ø8.5)', cad: [74, -4, 20], group: 'base' },
+    ];
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    const state = {
+      mode: 'assembled', // assembled | explode | print | full
+      printJob: 'all',   // all | base | cover
+      bedSize: 220,
+      explode: 0,
+      showComponents: true,
+      showWires: true,
+      selectedWire: null, // wire id to isolate/highlight or null for all
+      showBed: true,
+      showPins: false,
+      shading: 'solid',  // solid | xray | wire | edges
+      clipAxis: 'none',  // none | x | y | z
+      clipVal: 0,
+      clipFlip: false,
+      infill: 20,
+      pricePerKg: 350000,
+      rulerActive: false,
+      isHttp: location.protocol === 'http:' || location.protocol === 'https:',
+      liveWatch: false,
+      parts: {},         // id -> { def, mesh, edges, geometry, stats, meta }
+      fileSig: {},       // filename -> signature string
+      scadText: '',
+      logs: [],
+    };
+
+    // =========================================================================
+    // THREE.JS SCENE SETUP
+    // =========================================================================
+    const container = document.getElementById('viewport');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 4000);
+    camera.position.set(190, 210, 240);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.localClippingEnabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 30;
+    controls.maxDistance = 1200;
+    controls.target.set(0, 30, 0);
+
+    // Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    keyLight.position.set(180, 320, 200);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 20;
+    keyLight.shadow.camera.far = 900;
+    const sc = 240;
+    keyLight.shadow.camera.left = -sc; keyLight.shadow.camera.right = sc;
+    keyLight.shadow.camera.top = sc; keyLight.shadow.camera.bottom = -sc;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+    fillLight.position.set(-220, 140, -180);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xfef3c7, 0.45);
+    rimLight.position.set(0, -150, -240);
+    scene.add(rimLight);
+
+    // CAD Root: transforms OpenSCAD Z-up (X, Y, Z) -> Three.js Y-up (X, Z, -Y)
+    const cadRoot = new THREE.Group();
+    cadRoot.rotation.x = -Math.PI / 2;
+    scene.add(cadRoot);
+
+    const stlGroup = new THREE.Group();
+    cadRoot.add(stlGroup);
+
+    const pcbCompGroup = new THREE.Group();
+    const lidCompGroup = new THREE.Group();
+    const wireGuideGroup = new THREE.Group();
+    cadRoot.add(pcbCompGroup);
+    cadRoot.add(lidCompGroup);
+    cadRoot.add(wireGuideGroup);
+
+    // Build Plate & Technical Grid (lives on Three.js Y=0 -> CAD Z=0)
+    const bedGroup = new THREE.Group();
+    scene.add(bedGroup);
+
+    function rebuildBed(sizeMm) {
+      while (bedGroup.children.length) {
+        const c = bedGroup.children.pop();
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) c.material.dispose();
+      }
+      const isLight = document.body.classList.contains('light');
+
+      // Subtle shadow-catching floor plane
+      const plateGeo = new THREE.PlaneGeometry(sizeMm, sizeMm);
+      const plateMat = new THREE.MeshStandardMaterial({
+        color: isLight ? 0xe2e8f0 : 0x111827,
+        roughness: 0.9, metalness: 0.05,
+        transparent: true, opacity: isLight ? 0.55 : 0.72,
+      });
+      const plate = new THREE.Mesh(plateGeo, plateMat);
+      plate.rotation.x = -Math.PI / 2;
+      plate.position.y = -0.15;
+      plate.receiveShadow = true;
+      bedGroup.add(plate);
+
+      // 10mm grid
+      const divisions = Math.round(sizeMm / 10);
+      const grid = new THREE.GridHelper(
+        sizeMm, divisions,
+        isLight ? 0x94a3b8 : 0x334155,
+        isLight ? 0xcbd5e1 : 0x1e293b
+      );
+      grid.position.y = -0.05;
+      bedGroup.add(grid);
+
+      // Outer glowing bed border
+      const half = sizeMm / 2;
+      const borderPts = [
+        new THREE.Vector3(-half, 0.1, -half),
+        new THREE.Vector3(half, 0.1, -half),
+        new THREE.Vector3(half, 0.1, half),
+        new THREE.Vector3(-half, 0.1, half),
+        new THREE.Vector3(-half, 0.1, -half),
+      ];
+      const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+      const borderMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
+      bedGroup.add(new THREE.Line(borderGeo, borderMat));
+
+      // CAD Axes helper at bed front-left corner
+      const axisOrigin = new THREE.Vector3(-half - 8, 0.5, half + 8);
+      const mkAxis = (dir, col) => {
+        const g = new THREE.BufferGeometry().setFromPoints([axisOrigin, axisOrigin.clone().add(dir)]);
+        return new THREE.Line(g, new THREE.LineBasicMaterial({ color: col }));
+      };
+      bedGroup.add(mkAxis(new THREE.Vector3(24, 0, 0), 0xef4444)); // +X CAD
+      bedGroup.add(mkAxis(new THREE.Vector3(0, 0, -24), 0x22c55e)); // +Y CAD
+      bedGroup.add(mkAxis(new THREE.Vector3(0, 24, 0), 0x3b82f6)); // +Z CAD
+    }
+
+    // =========================================================================
+    // CLIPPING PLANE & VISUAL SLICE HELPER
+    // =========================================================================
+    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1000);
+    const sliceHelperGeo = new THREE.PlaneGeometry(340, 340);
+    const sliceHelperMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.10, side: THREE.DoubleSide, depthWrite: false
+    });
+    const sliceHelper = new THREE.Mesh(sliceHelperGeo, sliceHelperMat);
+    const sliceBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(sliceHelperGeo),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 })
+    );
+    sliceHelper.add(sliceBorder);
+    sliceHelper.visible = false;
+    scene.add(sliceHelper);
+
+    function updateClipping() {
+      const active = state.clipAxis !== 'none';
+      const sign = state.clipFlip ? -1 : 1;
+      const v = state.clipVal;
+
+      if (state.clipAxis === 'x') {
+        clipPlane.normal.set(-1 * sign, 0, 0);
+        clipPlane.constant = v * sign;
+        sliceHelper.rotation.set(0, Math.PI / 2, 0);
+        sliceHelper.position.set(v, 50, 0);
+      } else if (state.clipAxis === 'y') {
+        // CAD Y = -world Z -> keep CAD Y <= v => world Z >= -v
+        clipPlane.normal.set(0, 0, 1 * sign);
+        clipPlane.constant = v * sign;
+        sliceHelper.rotation.set(0, 0, 0);
+        sliceHelper.position.set(0, 50, -v);
+      } else if (state.clipAxis === 'z') {
+        // CAD Z = world Y -> keep CAD Z <= v => world Y <= v
+        clipPlane.normal.set(0, -1 * sign, 0);
+        clipPlane.constant = v * sign;
+        sliceHelper.rotation.set(-Math.PI / 2, 0, 0);
+        sliceHelper.position.set(0, v, 0);
+      }
+      sliceHelper.visible = active;
+
+      const planes = active ? [clipPlane] : [];
+      Object.values(state.parts).forEach(p => {
+        if (!p.mesh) return;
+        p.mesh.material.clippingPlanes = planes;
+        p.mesh.material.side = active ? THREE.DoubleSide : THREE.FrontSide;
+        if (p.edges) p.edges.material.clippingPlanes = planes;
+      });
+      [pcbCompGroup, lidCompGroup, wireGuideGroup].forEach(grp => {
+        grp.traverse(obj => {
+          if (obj.isMesh && obj.material) {
+            obj.material.clippingPlanes = planes;
+            obj.material.side = active ? THREE.DoubleSide : THREE.FrontSide;
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // PROCEDURAL VIRTUAL ELECTRONICS (100% exact v6.0 KiCad + real hardware)
+    // =========================================================================
+    function buildVirtualComponents() {
+      const mkBox = (w, h, d, color, pos, opacity = 1, rot = null) => {
+        const mat = new THREE.MeshStandardMaterial({
+          color, roughness: 0.45, metalness: 0.15,
+          transparent: opacity < 1, opacity,
+        });
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(...pos);
+        if (rot) m.rotation.set(...rot);
+        m.castShadow = true; m.receiveShadow = true;
+        return m;
+      };
+      const mkCyl = (r, h, color, pos, rot = [Math.PI / 2, 0, 0]) => {
+        const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.25 });
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), mat);
+        m.position.set(...pos);
+        m.rotation.set(...rot);
+        m.castShadow = true; m.receiveShadow = true;
+        return m;
+      };
+
+      // --- 1. PCB-mounted group (v8.0: Smart_key.kicad_pcb 91.3 x 77.7 mm at Y = +14.0 -> 0 wire crossings!) ---
+      const py = 14.0;
+      const pz = 8.0; // top of 5mm standoffs (wall=3 + standoff=5)
+      // Main green PCB 91.3 x 77.7 x 1.6
+      pcbCompGroup.add(mkBox(91.3, 77.7, 1.6, 0x166534, [0, py, pz + 0.8]));
+      // 4 gold mounting rings at exact KiCad coords (-43.15/+43.25, ±36.35)
+      for (const hx of [-43.15, 43.25]) {
+        for (const hy of [-36.35, 36.35]) {
+          pcbCompGroup.add(mkCyl(2.4, 1.75, 0xfbbf24, [hx, py + hy, pz + 0.8]));
+        }
+      }
+      // U2: ESP32-S3-WROOM-1 at (+5.15, +25.81)
+      pcbCompGroup.add(mkBox(18.0, 18.0, 3.4, 0xcbd5e1, [5.15, py + 22.0, pz + 3.3]));
+      pcbCompGroup.add(mkBox(18.0, 7.0, 2.0, 0x111827, [5.15, py + 34.5, pz + 2.6]));
+      // PS1: LM2596 HW-411 Buck (43 x 21 x 17 mm) at (-21.25, -15.35)
+      pcbCompGroup.add(mkBox(43.0, 21.0, 2.0, 0x1d4ed8, [-21.25, py - 15.35, pz + 3.0]));
+      pcbCompGroup.add(mkBox(12.0, 12.0, 11.0, 0x1e293b, [-18.0, py - 15.35, pz + 9.5])); // 470uH inductor
+      pcbCompGroup.add(mkCyl(4.5, 13.0, 0x0f172a, [-36.0, py - 15.35, pz + 10.5]));        // Electrolytic cap in
+      pcbCompGroup.add(mkCyl(4.5, 13.0, 0x0f172a, [-5.0, py - 15.35, pz + 10.5]));         // Electrolytic cap out
+      pcbCompGroup.add(mkBox(9.5, 4.5, 10.0, 0x2563eb, [-16.0, py - 8.5, pz + 9.0]));      // Trimpot
+      // U3: DFPlayer Mini (20.5 x 20.5 x 14 mm) at (-32.75, +8.15)
+      pcbCompGroup.add(mkBox(20.5, 20.5, 11.0, 0x111827, [-32.75, py + 8.15, pz + 7.1]));
+      pcbCompGroup.add(mkBox(14.0, 15.0, 2.5, 0x94a3b8, [-32.75, py + 8.15, pz + 13.8]));  // MicroSD slot
+      // Connectors J1..J8 at exact KiCad coordinates
+      pcbCompGroup.add(mkBox(5.0, 4.0, 5.5, 0xf8fafc, [-35.95, py - 34.85, pz + 4.5])); // J4 INPUT
+      pcbCompGroup.add(mkBox(5.0, 4.0, 5.5, 0xf8fafc, [33.80, py - 33.62, pz + 4.5]));  // J7 Speaker
+      pcbCompGroup.add(mkBox(4.0, 5.0, 5.5, 0xf8fafc, [-40.25, py + 25.45, pz + 4.5])); // J8 Lock
+      pcbCompGroup.add(mkBox(14.0, 4.5, 5.5, 0xf8fafc, [13.4, py - 34.05, pz + 4.5]));  // J5 AS608
+      pcbCompGroup.add(mkBox(20.5, 2.6, 8.5, 0x0f172a, [-15.5, py - 35.05, pz + 6.0])); // J6 KEYBOARD
+      pcbCompGroup.add(mkBox(2.6, 20.5, 8.5, 0x0f172a, [34.85, py + 0.3, pz + 6.0]));   // J3 RFID
+      pcbCompGroup.add(mkBox(10.5, 2.6, 8.5, 0x0f172a, [-27.0, py + 34.75, pz + 6.0])); // J2 LCD
+      pcbCompGroup.add(mkBox(2.6, 10.5, 8.5, 0x0f172a, [34.65, py - 21.7, pz + 6.0]));  // J1 UART0
+
+      // --- 2. Khay Pin 3x18650 (75 x 60 x 20 mm) ĐÁY DƯỚI CHÍNH GIỮA at (0, -69, Z=3..23) ---
+      const bx = 0.0, by = -69.0, bz = 3.0;
+      pcbCompGroup.add(mkBox(75.0, 60.0, 3.0, 0x18181b, [bx, by, bz + 1.5])); // Holder base
+      pcbCompGroup.add(mkBox(75.0, 2.2, 19.0, 0x18181b, [bx, by + 28.9, bz + 10.5]));
+      pcbCompGroup.add(mkBox(75.0, 2.2, 19.0, 0x18181b, [bx, by - 28.9, bz + 10.5]));
+      pcbCompGroup.add(mkBox(2.5, 60.0, 19.0, 0x18181b, [bx - 36.25, by, bz + 10.5]));
+      pcbCompGroup.add(mkBox(2.5, 60.0, 19.0, 0x18181b, [bx + 36.25, by, bz + 10.5]));
+      // 3 Li-ion 18650 purple cylindrical cells (Ø18 x 65 mm) matching real hardware
+      for (const cy of [-19.0, 0.0, 19.0]) {
+        pcbCompGroup.add(mkCyl(9.0, 65.0, 0x9333ea, [bx, by + cy, bz + 12.0], [0, 0, Math.PI / 2]));
+        pcbCompGroup.add(mkCyl(3.5, 67.5, 0xd4d4d8, [bx, by + cy, bz + 12.0], [0, 0, Math.PI / 2]));
+      }
+
+      // --- 3. Lid-mounted group (v7.0: base_d = 72.0 mm) ---
+      const bd = 72.0;
+
+      // 3A. AS608 FORWARD-PROTRUDING Optical Fingerprint Sensor at (-52, -52, bd) [Left of Keypad!]
+      // Barrel goes along -Z (Z = bd-25.1 .. bd+3), sloped prism nose protrudes +17mm OUT FRONT (Z = bd+3 .. bd+20)!
+      const ax = -52.0, ay = -52.0;
+      // Main rectangular barrel inside sleeve (20.3 x 21.0 x 28.1 mm)
+      lidCompGroup.add(mkBox(20.3, 21.0, 28.1, 0x1f2937, [ax, ay, bd - 11.05]));
+      // Protruding optical prism nose outside cover (sloped wedge extruded across X = 20.3 mm)
+      const prismShape = new THREE.Shape();
+      // In local (Y, Z) profile -> map to shape (x=Y, y=Z): base at Z=3 (Y=-10.5..+10.5), chin at Z=20 (Y=-10.5..-4.5), upper slope to (Y=+10.5, Z=8.5)
+      prismShape.moveTo(-10.5, 3.0);
+      prismShape.lineTo(10.5, 3.0);
+      prismShape.lineTo(10.5, 8.5);
+      prismShape.lineTo(-4.5, 20.0);
+      prismShape.lineTo(-10.5, 20.0);
+      prismShape.closePath();
+      const pGeo2 = new THREE.ExtrudeGeometry(prismShape, { depth: 20.3, bevelEnabled: false });
+      const pPos = pGeo2.attributes.position;
+      for (let i = 0; i < pPos.count; i++) {
+        const sy = pPos.getX(i);      // CAD Y
+        const sz = pPos.getY(i);      // CAD Z_local
+        const sx = pPos.getZ(i) - 10.15; // CAD X
+        pPos.setXYZ(i, sx, sy, sz);
+      }
+      pGeo2.computeVertexNormals();
+      const prismMesh = new THREE.Mesh(
+        pGeo2,
+        new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.12, side: THREE.DoubleSide })
+      );
+      prismMesh.position.set(ax, ay, bd);
+      prismMesh.castShadow = true; prismMesh.receiveShadow = true;
+      lidCompGroup.add(prismMesh);
+      // Glowing cyan angled optical scanning glass window flush on the -37.5° sloped face (facing +Z & +Y!)
+      // Slope from (Y=-4.5, Z=20.0) down to (Y=+10.5, Z=8.5): dZ/dY = -11.5/15.0 => rotX = -0.654 rad!
+      lidCompGroup.add(mkBox(15.6, 16.5, 1.0, 0x06b6d4, [ax, ay + 3.0, bd + 14.3], 0.95, [-0.654, 0, 0]));
+      // Rear green PCB & 8-pin JST-ZH connector behind sleeve (Z = bd - 25.1)
+      lidCompGroup.add(mkBox(19.5, 19.5, 1.6, 0x15803d, [ax, ay, bd - 24.3]));
+      lidCompGroup.add(mkBox(13.5, 5.0, 5.5, 0xf8fafc, [ax, ay - 2.0, bd - 27.8]));
+
+      // 3B. RFID RC522 HORIZONTAL (HW-126: 60 x 40 x 1.6 mm) at (0, +66, bd - 2.6)
+      // Rotated +90° CCW so 8-pin vertical male header is on RIGHT (+X = +27.0) running along Y -> PARALLEL to PCB J3!
+      const rx = 0.0, ry = 66.0, rz = bd - 2.6;
+      lidCompGroup.add(mkBox(60.0, 40.0, 1.6, 0x1d4ed8, [rx, ry, rz]));
+      lidCompGroup.add(mkBox(32.0, 30.0, 0.3, 0xfbbf24, [rx - 6.0, ry, rz + 0.9])); // Antenna coil on left (-X)
+      lidCompGroup.add(mkBox(2.8, 20.5, 3.0, 0x0f172a, [rx + 27.0, ry, rz - 2.3])); // Plastic header base along Y
+      for (let p = 0; p < 8; p++) {
+        const pyPin = ry + (p - 3.5) * 2.54;
+        lidCompGroup.add(mkBox(0.65, 0.65, 9.0, 0xfacc15, [rx + 27.0, pyPin, rz - 5.3])); // 8 gold pins along Y
+      }
+      for (const hy of [-13.85, 13.85]) lidCompGroup.add(mkCyl(1.9, 1.8, 0xfbbf24, [rx - 23.1, ry + hy, rz]));
+      for (const hy of [-17.90, 17.90]) lidCompGroup.add(mkCyl(1.7, 1.8, 0xfbbf24, [rx + 14.8, ry + hy, rz]));
+
+      // 3C. LCD 16x2 I2C (TC1602A: 80 x 36 mm, bezel 71.3 x 26.8 x 8.9) at (0, +8)
+      const ly = 8.0;
+      lidCompGroup.add(mkBox(80.0, 36.0, 1.6, 0x166534, [0, ly, bd - 6.8]));
+      lidCompGroup.add(mkBox(71.3, 26.8, 8.9, 0x334155, [0, ly, bd - 1.55]));
+      lidCompGroup.add(mkBox(64.5, 16.0, 0.5, 0x0284c7, [0, ly, bd + 2.95]));
+      lidCompGroup.add(mkBox(42.0, 19.0, 11.0, 0x0f172a, [-10, ly, bd - 13.1]));
+      for (let p = 0; p < 4; p++) {
+        const pyPin = ly + (p - 1.5) * 2.54;
+        lidCompGroup.add(mkBox(8.0, 0.65, 0.65, 0xfacc15, [-35.0, pyPin, bd - 13.1])); // 4 I2C side pins along Y
+      }
+
+      // 3D. Keypad 4x4 (65 x 64 x 6 mm + green PCB tail 8.5 mm + 8-pin header) at (0, -52)
+      const ky0 = -52.0;
+      lidCompGroup.add(mkBox(65.0, 64.0, 6.0, 0x1e293b, [0, ky0, bd - 3.0]));
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          const kx = -19.5 + c * 13.0;
+          const ky = ky0 + 19.5 - r * 13.0;
+          const isFunc = c === 3 || (r === 3 && (c === 0 || c === 2));
+          lidCompGroup.add(mkBox(9.8, 9.8, 4.2, isFunc ? 0x0284c7 : 0x475569, [kx, ky, bd + 2.1]));
+        }
+      }
+      lidCompGroup.add(mkBox(55.0, 8.5, 1.6, 0x15803d, [0, ky0 - 36.25, bd - 5.0]));
+      lidCompGroup.add(mkBox(20.5, 2.8, 3.0, 0x0f172a, [0, ky0 - 36.25, bd - 7.3])); // 8-pin header along X
+      for (let p = 0; p < 8; p++) {
+        const pxPin = (p - 3.5) * 2.54;
+        lidCompGroup.add(mkBox(0.65, 0.65, 8.5, 0xfacc15, [pxPin, ky0 - 36.25, bd - 10.0]));
+      }
+
+      // 3E. Loa Oval 2415 8Ω 1W (15 x 24 x 4.5 mm) at (+52.0, -52, bd - 2.25)
+      const sx = 52.0, sy = -52.0;
+      lidCompGroup.add(mkBox(15.0, 10.0, 4.5, 0x111827, [sx, sy, bd - 2.25]));
+      lidCompGroup.add(mkCyl(7.5, 4.5, 0x111827, [sx, sy + 4.5, bd - 2.25]));
+      lidCompGroup.add(mkCyl(7.5, 4.5, 0x111827, [sx, sy - 4.5, bd - 2.25]));
+      lidCompGroup.add(mkBox(13.0, 8.5, 0.4, 0xf8fafc, [sx, sy, bd - 0.1]));
+    }
+    buildVirtualComponents();
+
+    // =========================================================================
+    // REALISTIC MULTI-STRAND 3D WIRE HARNESS SIMULATOR (31 wires + aligned Dupont/JST)
+    // Exact pinout from Smart_key.kicad_pcb & Smart_key.kicad_sch (v9.0)
+    // =========================================================================
+    const WIRE_SPECS = [
+      {
+        id: 'j2_lcd', name: 'J2 → LCD 16×2 I2C', count: 4, type: 'ribbon',
+        swatch: 'linear-gradient(180deg,#111,#ef4444,#facc15,#f97316)',
+        pins: 'GND, 5V, SDA(IO8), SCL(IO9)',
+        colors: [0x1e293b, 0xef4444, 0xfacc15, 0xf97316],
+        spreadAxis: 'x', spreadAxisB: 'y', pitch: 2.35, r: 0.45,
+        hasPlugA: true, hasPlugB: true, plugSpanA: 10.5, plugSpanB: 10.5,
+        focus: [-38, 28, 45],
+        getPts: (ex, zPcb, zLid, zMid) => [
+          [-27.0, 48.75, zPcb + 2.5],
+          [-27.0, 48.75, zPcb + 12.5],
+          [-48.0, 32.0,  zMid + 2.0],
+          [-49.0, 8.0,   zLid - 13.1],
+          [-39.0, 8.0,   zLid - 13.1],
+        ],
+      },
+      {
+        id: 'j3_rfid', name: 'J3 → RFID RC522 (SPI ngang)', count: 7, type: 'ribbon',
+        swatch: 'linear-gradient(180deg,#ef4444,#f97316,#111,#22c55e,#3b82f6,#a855f7,#facc15)',
+        pins: '3V3, RST(14), GND, MISO(13), MOSI(11), SCK(12), CS(10)',
+        colors: [0xef4444, 0xf97316, 0x1e293b, 0x22c55e, 0x3b82f6, 0xa855f7, 0xfacc15],
+        // BOTH PCB J3 (+34.85, +14.3) and Horizontal RC522 right edge (+27.0, +66.0) run along Y -> ZERO twist!
+        spreadAxis: 'y', spreadAxisB: 'y', pitch: 2.54, r: 0.44,
+        hasPlugA: true, hasPlugB: true, plugSpanA: 20.5, plugSpanB: 20.5,
+        focus: [32, 42, 46],
+        getPts: (ex, zPcb, zLid, zMid) => [
+          [34.85, 14.3, zPcb + 2.5],
+          [34.85, 14.3, zPcb + 14.0],
+          [38.0,  40.0, zMid + 3.0],
+          [27.0,  66.0, zLid - 21.0],
+          [27.0,  66.0, zLid - 11.5],
+        ],
+      },
+      {
+        id: 'j4_bat', name: 'J4 → Khay Pin 3×18650 (3S)', count: 2, type: 'power',
+        swatch: 'linear-gradient(180deg,#dc2626,#18181b)',
+        pins: '12V+(11.1–12.6V), GND (22AWG)',
+        colors: [0xdc2626, 0x18181b],
+        spreadAxis: 'y', spreadAxisB: 'y', pitch: 2.0, r: 0.72, hasPlugA: true, hasPlugB: false,
+        focus: [-42, -45, 18],
+        getPts: (ex, zPcb, zLid, zMid) => {
+          const zB = 13.0 + ex * 60;
+          return [
+            [-35.95, -20.85, zPcb + 1.0],
+            [-35.95, -26.0,  zPcb + 7.5],
+            [-54.0,  -46.0,  zB + 3.0],
+            [-50.0,  -69.0,  zB + 2.0],
+            [-38.0,  -69.0,  zB + 1.0],
+          ];
+        },
+      },
+      {
+        id: 'j5_as608', name: 'J5 → Vân tay AS608 (trái phím)', count: 6, type: 'ribbon',
+        swatch: 'linear-gradient(180deg,#ef4444,#facc15,#22c55e,#111,#3b82f6,#f8fafc)',
+        pins: '3V3, TX(IO17), RX(IO18), GND (JST-ZH qua khe phải)',
+        colors: [0xef4444, 0xfacc15, 0x22c55e, 0x1e293b, 0x3b82f6, 0xe2e8f0],
+        spreadAxis: 'x', spreadAxisB: 'x', pitch: 1.5, r: 0.36,
+        hasPlugA: true, hasPlugB: true, plugColorB: 0xf8fafc, plugSpanA: 12.0, plugSpanB: 12.0,
+        focus: [-22, -40, 40],
+        getPts: (ex, zPcb, zLid, zMid) => [
+          [13.4,  -20.05, zPcb + 1.5],
+          [13.4,  -20.05, zPcb + 13.0],
+          [2.0,   -34.0,  zMid + 4.0],
+          [-34.0, -54.0,  zLid - 31.0],
+          [-52.0, -54.0,  zLid - 28.5],
+        ],
+      },
+      {
+        id: 'j6_kp', name: 'J6 → Bàn phím 4×4 (Matrix)', count: 8, type: 'ribbon',
+        swatch: 'linear-gradient(180deg,#78350f,#ef4444,#f97316,#facc15,#22c55e,#3b82f6,#a855f7,#94a3b8)',
+        pins: 'R1-R4(IO38-41), C1-C4(IO42,47,48,16)',
+        colors: [0x92400e, 0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x3b82f6, 0xa855f7, 0xcbd5e1],
+        spreadAxis: 'x', spreadAxisB: 'x', pitch: 2.45, r: 0.42,
+        hasPlugA: true, hasPlugB: true, plugSpanA: 20.5, plugSpanB: 20.5,
+        focus: [-8, -58, 42],
+        getPts: (ex, zPcb, zLid, zMid) => [
+          [-15.5, -21.05, zPcb + 2.5],
+          [-15.5, -21.05, zPcb + 13.0],
+          [-10.0, -56.0,  zMid - 5.0],
+          [0.0,   -88.25, zLid - 22.0],
+          [0.0,   -88.25, zLid - 12.5],
+        ],
+      },
+      {
+        id: 'j7_spk', name: 'J7 → Loa Oval 2415 (DFPlayer)', count: 2, type: 'twisted',
+        swatch: 'linear-gradient(180deg,#ef4444,#18181b)',
+        pins: 'SPK1, SPK2 (2P1.25 xoắn đôi)',
+        colors: [0xef4444, 0x18181b],
+        spreadAxis: 'x', spreadAxisB: 'x', pitch: 1.0, r: 0.44, hasPlugA: true, hasPlugB: false,
+        focus: [46, -42, 42],
+        getPts: (ex, zPcb, zLid, zMid) => [
+          [33.8, -19.62, zPcb + 1.5],
+          [33.8, -19.62, zPcb + 11.0],
+          [55.0, -38.0,  zMid],
+          [52.0, -65.0,  zLid - 12.0],
+          [52.0, -63.5,  zLid - 3.5],
+        ],
+      },
+      {
+        id: 'j8_lock', name: 'J8 → Khóa chốt LY-03 12V', count: 2, type: 'power',
+        swatch: 'linear-gradient(180deg,#22c55e,#18181b)',
+        pins: '12V+, Drain Q1 (GPIO6) → Hông trái Ø8.5',
+        colors: [0x22c55e, 0x18181b],
+        spreadAxis: 'y', spreadAxisB: 'y', pitch: 1.8, r: 0.65, hasPlugA: true, hasPlugB: false,
+        focus: [-58, 39.5, 22],
+        getPts: (ex, zPcb, zLid, zMid) => [
+          [-40.25, 39.45, zPcb + 1.0],
+          [-44.0,  39.45, zPcb + 9.0],
+          [-58.0,  39.45, 22.0 + ex * 20],
+          [-74.0,  39.45, 22.0],
+          [-92.0,  39.45, 22.0],
+        ],
+      },
+    ];
+
+    const wireLengthCache = {};
+
+    function rebuildWireGuides(ex) {
+      while (wireGuideGroup.children.length) {
+        const c = wireGuideGroup.children.pop();
+        c.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) o.material.dispose();
+        });
+      }
+      const legendBox = document.getElementById('wireLegendBox');
+      if (!state.showWires || state.mode === 'print' || state.mode === 'full') {
+        if (legendBox) legendBox.style.display = 'none';
+        return;
+      }
+      if (legendBox) legendBox.style.display = 'flex';
+
+      const zPcb = 16.0 + ex * 60;
+      const zLid = 72.0 + ex * 92;
+      const zMid = (zPcb + zLid) / 2;
+
+      for (const spec of WIRE_SPECS) {
+        const isSelected = state.selectedWire === spec.id;
+        const isDimmed = state.selectedWire && !isSelected;
+        const op = isDimmed ? 0.14 : 0.96;
+
+        const grp = new THREE.Group();
+        const basePts = spec.getPts(ex, zPcb, zLid, zMid).map(p => new THREE.Vector3(...p));
+        const baseCurve = new THREE.CatmullRomCurve3(basePts);
+        // Report realistic assembled-state length (at ex=0) so user sees true required cable length!
+        const asmPts = spec.getPts(0, 16.0, 72.0, 44.0).map(p => new THREE.Vector3(...p));
+        wireLengthCache[spec.id] = new THREE.CatmullRomCurve3(asmPts).getLength();
+
+        const n = spec.colors.length;
+        if (spec.type === 'twisted') {
+          // Helical twisted pair for Speaker 2415
+          const samples = 48;
+          const frames = baseCurve.computeFrenetFrames(samples, false);
+          for (let s = 0; s < 2; s++) {
+            const phase = s * Math.PI;
+            const tPts = [];
+            for (let i = 0; i <= samples; i++) {
+              const u = i / samples;
+              const p = baseCurve.getPointAt(u);
+              const ang = u * Math.PI * 14 + phase;
+              const off = frames.normals[i].clone().multiplyScalar(Math.cos(ang) * 0.55)
+                .add(frames.binormals[i].clone().multiplyScalar(Math.sin(ang) * 0.55));
+              tPts.push(p.add(off));
+            }
+            const tCurve = new THREE.CatmullRomCurve3(tPts);
+            const geo = new THREE.TubeGeometry(tCurve, 48, spec.r, 6, false);
+            const mat = new THREE.MeshStandardMaterial({
+              color: spec.colors[s], roughness: 0.42, metalness: 0.08,
+              transparent: op < 1, opacity: op,
+              emissive: isSelected ? new THREE.Color(spec.colors[s]) : new THREE.Color(0x000000),
+              emissiveIntensity: isSelected ? 0.35 : 0,
+            });
+            grp.add(new THREE.Mesh(geo, mat));
+          }
+        } else {
+          // Parallel multi-strand Dupont / JST ribbon (supports distinct start/end connector axes!)
+          const axA = spec.spreadAxis;
+          const axB = spec.spreadAxisB || axA;
+          for (let s = 0; s < n; s++) {
+            const offsetVal = (s - (n - 1) / 2) * spec.pitch;
+            const lastIdx = basePts.length - 1;
+            const sPts = basePts.map((pt, idx) => {
+              const v = pt.clone();
+              if (axA === axB) {
+                if (axA === 'x') v.x += offsetVal;
+                else v.y += offsetVal;
+              } else {
+                const t = idx / lastIdx;
+                const ang = t * (Math.PI / 2);
+                const c = Math.cos(ang), sn = Math.sin(ang);
+                if (axA === 'x') { v.x += offsetVal * c; v.y += offsetVal * sn; }
+                else { v.y += offsetVal * c; v.x += offsetVal * sn; }
+              }
+              return v;
+            });
+            const sCurve = new THREE.CatmullRomCurve3(sPts);
+            const geo = new THREE.TubeGeometry(sCurve, 28, spec.r, 6, false);
+            const mat = new THREE.MeshStandardMaterial({
+              color: spec.colors[s], roughness: 0.45, metalness: 0.08,
+              transparent: op < 1, opacity: op,
+              emissive: isSelected ? new THREE.Color(spec.colors[s]) : new THREE.Color(0x000000),
+              emissiveIntensity: isSelected ? 0.35 : 0,
+            });
+            grp.add(new THREE.Mesh(geo, mat));
+          }
+        }
+
+        // Add realistic female Dupont / JST housing shells aligned 100% with BOTH pin headers
+        const mkPlug = (pt, alongX, spanOverride, plugCol = 0x0f172a, depthZ = 8.5) => {
+          const span = spanOverride || Math.max(3.2, n * spec.pitch + 1.2);
+          const w = alongX ? span : 2.8;
+          const h = alongX ? 2.8 : span;
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, depthZ),
+            new THREE.MeshStandardMaterial({ color: plugCol, roughness: 0.6, transparent: op < 1, opacity: op })
+          );
+          m.position.copy(pt);
+          return m;
+        };
+        if (spec.hasPlugA) {
+          const p0 = basePts[0].clone(); p0.z += 2.2;
+          grp.add(mkPlug(p0, spec.spreadAxis === 'x', spec.plugSpanA));
+        }
+        if (spec.hasPlugB) {
+          const pN = basePts[basePts.length - 1].clone();
+          const axB = spec.spreadAxisB || spec.spreadAxis;
+          if (spec.id === 'j2_lcd') {
+            const span = spec.plugSpanB || Math.max(3.2, n * spec.pitch + 1.0);
+            const m = new THREE.Mesh(
+              new THREE.BoxGeometry(8.5, span, 2.8),
+              new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6, transparent: op < 1, opacity: op })
+            );
+            m.position.set(pN.x + 1.5, pN.y, pN.z);
+            grp.add(m);
+          } else if (spec.id === 'j5_as608') {
+            pN.z += 0.5;
+            grp.add(mkPlug(pN, axB === 'x', spec.plugSpanB, spec.plugColorB || 0xf8fafc, 5.2));
+          } else {
+            pN.z += 2.5;
+            grp.add(mkPlug(pN, axB === 'x', spec.plugSpanB));
+          }
+        }
+
+        wireGuideGroup.add(grp);
+      }
+
+      updateClipping();
+      renderWireLegend();
+    }
+
+    function renderWireLegend() {
+      const box = document.getElementById('wireLegendBox');
+      if (!box) return;
+      box.innerHTML = WIRE_SPECS.map(w => {
+        const lenCm = ((wireLengthCache[w.id] || 0) / 10).toFixed(1);
+        const active = state.selectedWire === w.id ? 'active' : '';
+        return `
+          <div class="wire-item ${active}" data-wire="${w.id}" title="Click để soi nổi bật bó dây này (click lần nữa để hiện lại tất cả)">
+            <div class="wire-swatch" style="background:${w.swatch};"></div>
+            <div class="wire-info">
+              <div class="wire-title">
+                <span>${w.name}</span>
+                <span class="mono-val" style="font-size:10.5px;">${w.count} dây • ~${lenCm}cm</span>
+              </div>
+              <div class="wire-pins">${w.pins}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.querySelectorAll('.wire-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = el.dataset.wire;
+          state.selectedWire = (state.selectedWire === id) ? null : id;
+          const ex = (state.mode === 'assembled' || state.mode === 'explode') ? state.explode : 0;
+          rebuildWireGuides(ex);
+          if (state.selectedWire) {
+            const sp = WIRE_SPECS.find(x => x.id === id);
+            if (sp && sp.focus) {
+              const look = new THREE.Vector3(sp.focus[0], sp.focus[2] + ex * 65, -sp.focus[1]);
+              animateCamera(look.clone().add(new THREE.Vector3(145, 115, 165)), look);
+            }
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // STL LOADING, PARSING & GEOMETRY STATS
+    // =========================================================================
+    const stlLoader = new STLLoader();
+
+    async function decodeGzBase64(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const ds = new DecompressionStream('gzip');
+      const stream = new Blob([bytes]).stream().pipeThrough(ds);
+      return await new Response(stream).arrayBuffer();
+    }
+
+    function computeGeometryStats(geo, byteSize) {
+      geo.computeBoundingBox();
+      const box = geo.boundingBox;
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const pos = geo.attributes.position;
+      const tris = Math.floor(pos.count / 3);
+      let vol = 0;
+      for (let i = 0; i < pos.count; i += 3) {
+        const x1 = pos.getX(i), y1 = pos.getY(i), z1 = pos.getZ(i);
+        const x2 = pos.getX(i + 1), y2 = pos.getY(i + 1), z2 = pos.getZ(i + 1);
+        const x3 = pos.getX(i + 2), y3 = pos.getY(i + 2), z3 = pos.getZ(i + 2);
+        vol += (x1 * (y2 * z3 - y3 * z2) - y1 * (x2 * z3 - x3 * z2) + z1 * (x2 * y3 - x3 * y2)) / 6.0;
+      }
+      return {
+        tris,
+        bytes: byteSize,
+        size: { x: size.x, y: size.y, z: size.z },
+        min: { x: box.min.x, y: box.min.y, z: box.min.z },
+        max: { x: box.max.x, y: box.max.y, z: box.max.z },
+        volumeCm3: Math.abs(vol) / 1000.0,
+      };
+    }
+
+    function applyPartBuffer(partId, arrayBuffer, meta = {}) {
+      const def = PART_DEFS.find(d => d.id === partId);
+      if (!def) return;
+
+      const geo = stlLoader.parse(arrayBuffer);
+      geo.computeVertexNormals();
+      const stats = computeGeometryStats(geo, arrayBuffer.byteLength);
+
+      const prev = state.parts[partId];
+      if (prev) {
+        stlGroup.remove(prev.mesh);
+        prev.geometry.dispose();
+        prev.mesh.material.dispose();
+        if (prev.edges) {
+          prev.edges.geometry.dispose();
+          prev.edges.material.dispose();
+        }
+      }
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(prev ? prev.color : def.color),
+        roughness: def.roughness,
+        metalness: def.metalness,
+        transparent: (prev ? prev.opacity : def.opacity) < 1,
+        opacity: prev ? prev.opacity : def.opacity,
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.partId = partId;
+
+      const edgesGeo = new THREE.EdgesGeometry(geo, 28);
+      const edgesMat = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.45 });
+      const edges = new THREE.LineSegments(edgesGeo, edgesMat);
+      edges.visible = state.shading === 'edges';
+      mesh.add(edges);
+
+      stlGroup.add(mesh);
+
+      state.parts[partId] = {
+        def,
+        mesh,
+        edges,
+        geometry: geo,
+        stats,
+        color: prev ? prev.color : def.color,
+        visible: prev ? prev.visible : def.visible,
+        opacity: prev ? prev.opacity : def.opacity,
+        updatedAt: meta.updatedAt || new Date(),
+        source: meta.source || 'snapshot',
+      };
+
+      applyShading();
+      applyTransforms();
+      updateClipping();
+      renderPartsUI();
+      renderStatsUI();
+    }
+
+    // =========================================================================
+    // TRANSFORMS FOR ALL 4 VIEW MODES
+    // =========================================================================
+    function applyTransforms() {
+      const pBase = state.parts.base;
+      const pCover = state.parts.cover;
+      const pBracket = state.parts.bracket;
+      const pSpkBracket = state.parts.speaker_bracket;
+      const pFull = state.parts.full;
+
+      const isFull = state.mode === 'full';
+      const isPrint = state.mode === 'print';
+      const ex = (state.mode === 'assembled' || state.mode === 'explode') ? state.explode : 0;
+
+      if (pFull) {
+        pFull.mesh.visible = isFull && pFull.visible;
+        pFull.mesh.position.set(0, 0, 0);
+        pFull.mesh.rotation.set(0, 0, 0);
+      }
+
+      if (isFull) {
+        if (pBase) pBase.mesh.visible = false;
+        if (pCover) pCover.mesh.visible = false;
+        if (pBracket) pBracket.mesh.visible = false;
+        if (pSpkBracket) pSpkBracket.mesh.visible = false;
+        pcbCompGroup.visible = false;
+        lidCompGroup.visible = false;
+      } else if (isPrint) {
+        pcbCompGroup.visible = false;
+        lidCompGroup.visible = false;
+
+        const showBaseJob = state.printJob === 'all' || state.printJob === 'base';
+        const showCoverJob = state.printJob === 'all' || state.printJob === 'cover';
+
+        if (pBase) {
+          pBase.mesh.visible = showBaseJob && pBase.visible;
+          pBase.mesh.rotation.set(0, 0, 0);
+          pBase.mesh.position.set(state.printJob === 'all' ? -79 : -15, 0, 0);
+        }
+        if (pCover) {
+          pCover.mesh.visible = showCoverJob && pCover.visible;
+          // Flip cover face-down on build plate (local Z=3 -> world Z=0)
+          pCover.mesh.rotation.set(0, Math.PI, 0);
+          pCover.mesh.position.set(state.printJob === 'all' ? 79 : 0, 0, 3.0);
+        }
+        if (pBracket) {
+          pBracket.mesh.visible = showBaseJob && pBracket.visible;
+          if (state.printJob === 'all') {
+            pBracket.mesh.rotation.set(0, 0, Math.PI / 2);
+            pBracket.mesh.position.set(-32, -124, 0);
+          } else {
+            pBracket.mesh.rotation.set(0, 0, 0);
+            pBracket.mesh.position.set(76, 30, 0);
+          }
+        }
+        if (pSpkBracket) {
+          pSpkBracket.mesh.visible = showBaseJob && pSpkBracket.visible;
+          if (state.printJob === 'all') {
+            pSpkBracket.mesh.rotation.set(0, 0, 0);
+            pSpkBracket.mesh.position.set(28, -124, 0);
+          } else {
+            pSpkBracket.mesh.rotation.set(0, 0, Math.PI / 2);
+            pSpkBracket.mesh.position.set(76, -28, 0);
+          }
+        }
+      } else {
+        // Assembled or Exploded (v7.0: base_d = 72.0 mm, AS608 forward-protruding!)
+        pcbCompGroup.visible = state.showComponents;
+        lidCompGroup.visible = state.showComponents;
+
+        if (pBase) {
+          pBase.mesh.visible = pBase.visible;
+          pBase.mesh.rotation.set(0, 0, 0);
+          pBase.mesh.position.set(0, 0, 0);
+        }
+        pcbCompGroup.position.set(0, 0, ex * 60);
+
+        if (pBracket) {
+          pBracket.mesh.visible = pBracket.visible;
+          pBracket.mesh.rotation.set(0, 0, 0);
+          // Exact v9.0 assembled position: (-52, -52, 72 - 25.1 - 4.0 = 42.9)
+          pBracket.mesh.position.set(-52.0, -52.0, 42.9 + ex * 68);
+        }
+
+        if (pSpkBracket) {
+          pSpkBracket.mesh.visible = pSpkBracket.visible;
+          pSpkBracket.mesh.rotation.set(0, 0, 0);
+          // Exact v7.0 assembled position: (+52, -52, 72 - 5.5 - 3.0 = 63.5)
+          pSpkBracket.mesh.position.set(52.0, -52.0, 63.5 + ex * 68);
+        }
+
+        lidCompGroup.position.set(0, 0, ex * 92);
+
+        if (pCover) {
+          pCover.mesh.visible = pCover.visible;
+          pCover.mesh.rotation.set(0, 0, 0);
+          pCover.mesh.position.set(0, 0, 72.0 + ex * 126);
+        }
+      }
+
+      bedGroup.visible = state.showBed;
+      rebuildWireGuides(ex);
+      document.getElementById('printLayoutBox').style.display = isPrint ? 'flex' : 'none';
+      renderStatsUI();
+    }
+
+    function applyShading() {
+      Object.values(state.parts).forEach(p => {
+        const m = p.mesh.material;
+        if (state.shading === 'xray') {
+          m.wireframe = false;
+          m.transparent = true;
+          m.opacity = Math.min(p.opacity, 0.28);
+          m.depthWrite = false;
+        } else if (state.shading === 'wire') {
+          m.wireframe = true;
+          m.transparent = p.opacity < 1;
+          m.opacity = p.opacity;
+          m.depthWrite = true;
+        } else {
+          m.wireframe = false;
+          m.transparent = p.opacity < 1;
+          m.opacity = p.opacity;
+          m.depthWrite = p.opacity >= 1;
+        }
+        m.needsUpdate = true;
+        if (p.edges) p.edges.visible = state.shading === 'edges';
+      });
+    }
+
+    // =========================================================================
+    // UI RENDERERS
+    // =========================================================================
+    function renderPartsUI() {
+      const list = document.getElementById('partsList');
+      list.innerHTML = '';
+      for (const def of PART_DEFS) {
+        const p = state.parts[def.id];
+        if (!p) continue;
+        const fmtN = (n) => Number.isInteger(Number(n.toFixed(1))) ? n.toFixed(0) : n.toFixed(1);
+        const dim = `${fmtN(p.stats.size.x)}×${fmtN(p.stats.size.y)}×${fmtN(p.stats.size.z)} mm`;
+        const el = document.createElement('div');
+        el.className = 'part-item';
+        el.dataset.partId = def.id;
+        el.innerHTML = `
+          <div class="part-top">
+            <button class="part-eye ${p.visible ? '' : 'off'}" title="Ẩn/hiện chi tiết">${p.visible ? '👁' : '✕'}</button>
+            <input type="color" class="part-color" value="${p.color}" title="Đổi màu nhựa in" />
+            <div class="part-meta">
+              <div class="part-name">${def.label}</div>
+              <div class="part-sub">${dim} • ${(p.stats.tris / 1000).toFixed(1)}k tris</div>
+            </div>
+          </div>
+          <div class="part-controls">
+            <span>Độ mờ</span>
+            <input type="range" class="part-op" min="15" max="100" value="${Math.round(p.opacity * 100)}" />
+            <span style="text-align:right; font-family:var(--mono);">${Math.round(p.opacity * 100)}%</span>
+          </div>
+        `;
+        el.querySelector('.part-eye').addEventListener('click', () => {
+          p.visible = !p.visible;
+          if (def.id === 'full' && p.visible && state.mode !== 'full') setMode('full');
+          applyTransforms();
+          renderPartsUI();
+        });
+        el.querySelector('.part-color').addEventListener('input', (e) => {
+          p.color = e.target.value;
+          p.mesh.material.color.set(p.color);
+        });
+        el.querySelector('.part-op').addEventListener('input', (e) => {
+          p.opacity = Number(e.target.value) / 100;
+          el.querySelector('.part-controls span:last-child').textContent = `${e.target.value}%`;
+          applyShading();
+        });
+        list.appendChild(el);
+      }
+    }
+
+    function estimatePlaGrams(volumeCm3) {
+      // Thin-wall 3mm shell (~45% wall/top/bottom) + interior infill
+      const effRatio = Math.min(1.0, 0.45 + 0.55 * (state.infill / 100));
+      return volumeCm3 * 1.24 * effRatio;
+    }
+
+    function renderStatsUI() {
+      const tbody = document.querySelector('#statsTable tbody');
+      tbody.innerHTML = '';
+
+      let totalVol = 0;
+      let totalGrams = 0;
+
+      for (const def of PART_DEFS) {
+        const p = state.parts[def.id];
+        if (!p) continue;
+        const g = estimatePlaGrams(p.stats.volumeCm3);
+        if (def.printable) {
+          totalVol += p.stats.volumeCm3;
+          totalGrams += g;
+        }
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>
+            <div style="font-weight:600;">${def.id.toUpperCase()}</div>
+            <div style="font-size:10px; color:var(--text-dim);">${(p.stats.bytes / 1024).toFixed(0)} KB</div>
+          </td>
+          <td class="num">${p.stats.size.x.toFixed(0)}×${p.stats.size.y.toFixed(0)}×${p.stats.size.z.toFixed(0)}</td>
+          <td class="num">${def.printable ? g.toFixed(1) + ' g' : '<span style="color:var(--text-dim)">Tham khảo</span>'}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      const costVnd = Math.round((totalGrams / 1000) * state.pricePerKg);
+      const effVol = totalGrams / 1.24;
+      const hours = effVol / 13.5; // ~13.5 cm3/h typical 0.2mm PLA print speed
+
+      document.getElementById('kpiWeight').textContent = `${totalGrams.toFixed(1)} g`;
+      document.getElementById('kpiVol').textContent = `Thể tích đặc: ${totalVol.toFixed(1)} cm³`;
+      document.getElementById('kpiCost').textContent = `${costVnd.toLocaleString('vi-VN')} đ`;
+      document.getElementById('kpiTime').textContent = `~ ${hours.toFixed(1)} giờ in (layer 0.2mm)`;
+
+      // Print bed fit evaluation
+      const fit = document.getElementById('fitBanner');
+      const bed = state.bedSize;
+      const pBase = state.parts.base;
+      const pCover = state.parts.cover;
+      if (pBase && pCover) {
+        const singleW = Math.max(pBase.stats.size.x, pCover.stats.size.x);
+        const singleH = Math.max(pBase.stats.size.y, pCover.stats.size.y);
+        const sideBySideW = pBase.stats.size.x + pCover.stats.size.x + 10;
+
+        if (singleH > bed || singleW > bed) {
+          fit.className = 'fit-banner warn';
+          fit.innerHTML = `<strong>⚠ Vượt khổ bàn in ${bed}×${bed} mm!</strong> Chi tiết dài ${singleH.toFixed(1)} mm > ${bed} mm.`;
+        } else if (sideBySideW > bed) {
+          fit.className = 'fit-banner ok';
+          fit.innerHTML = `<strong>✓ Vừa bàn in ${bed}×${bed} mm (chia 2 lần in):</strong><br/>Lần 1: Thân + Nẹp (${(pBase.stats.size.x + 24).toFixed(0)}×${singleH.toFixed(0)} mm) • Lần 2: Nắp (${pCover.stats.size.x.toFixed(0)}×${pCover.stats.size.y.toFixed(0)} mm).`;
+        } else {
+          fit.className = 'fit-banner ok';
+          fit.innerHTML = `<strong>✓ In gộp 1 lần vừa bàn ${bed}×${bed} mm!</strong> Tổng phủ bì ~${sideBySideW.toFixed(0)}×${singleH.toFixed(0)} mm.`;
+        }
+      }
+    }
+
+    function addLog(text, type = 'info') {
+      const now = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      state.logs.unshift({ time: now, text, type });
+      if (state.logs.length > 30) state.logs.pop();
+      const el = document.getElementById('changeLog');
+      el.innerHTML = state.logs.map(l => `
+        <div class="log-item" style="border-left-color:${l.type === 'ok' ? 'var(--success)' : l.type === 'warn' ? 'var(--warn)' : 'var(--accent)'}">
+          <div class="log-time">${l.time}</div>
+          <div>${l.text}</div>
+        </div>
+      `).join('');
+    }
+
+    function showToast(msg, type = 'info') {
+      const wrap = document.getElementById('toast');
+      const el = document.createElement('div');
+      el.className = `toast-msg ${type}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; }, 3500);
+      setTimeout(() => el.remove(), 3850);
+    }
+
+    // =========================================================================
+    // SCAD PARAMETER PARSER & CHECKLIST
+    // =========================================================================
+    function renderScadParams(scadText) {
+      const wrap = document.getElementById('scadParams');
+      if (!scadText) {
+        wrap.innerHTML = '<div style="font-size:11px; color:var(--text-dim);">Chưa nạp file .scad</div>';
+        return;
+      }
+      const rows = [];
+      const regex = /^([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*([0-9.\-]+)\s*;\s*(?:\/\/\s*(.*))?$/;
+      for (const line of scadText.split(/\r?\n/)) {
+        const m = line.trim().match(regex);
+        if (m && !['$fn', 'explode_dist', 't_as', 't_rc'].includes(m[1])) {
+          rows.push({ key: m[1], val: m[2], note: m[3] || '' });
+        }
+      }
+      wrap.innerHTML = rows.map(r => `
+        <div class="param-row">
+          <div style="min-width:0; flex:1;">
+            <span class="param-key">${r.key}</span>
+            ${r.note ? `<div class="param-note">${r.note}</div>` : ''}
+          </div>
+          <span class="param-val">${r.val}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderChecklist() {
+      const saved = JSON.parse(localStorage.getItem('nhom13_3d_checklist') || '{}');
+      const box = document.getElementById('checklistBox');
+      box.innerHTML = '';
+      let done = 0;
+      for (const item of CHECKLIST_ITEMS) {
+        const checked = !!saved[item.id];
+        if (checked) done++;
+        const lbl = document.createElement('label');
+        lbl.className = `check-item ${checked ? 'done' : ''}`;
+        lbl.innerHTML = `<input type="checkbox" ${checked ? 'checked' : ''} /><span>${item.text}</span>`;
+        lbl.querySelector('input').addEventListener('change', (e) => {
+          saved[item.id] = e.target.checked;
+          localStorage.setItem('nhom13_3d_checklist', JSON.stringify(saved));
+          renderChecklist();
+        });
+        box.appendChild(lbl);
+      }
+      document.getElementById('checkProgress').textContent = `${done}/${CHECKLIST_ITEMS.length}`;
+    }
+
+    // =========================================================================
+    // 3D ANNOTATIONS (PROJECTED TO 2D)
+    // =========================================================================
+    const pinEls = [];
+    const pinLayer = document.getElementById('annotationsLayer');
+
+    function initPins() {
+      pinLayer.innerHTML = '';
+      pinEls.length = 0;
+      for (const a of ANNOTATIONS) {
+        const el = document.createElement('div');
+        el.className = 'pin';
+        el.textContent = a.label;
+        el.style.display = 'none';
+        el.addEventListener('click', () => {
+          const wp = getAnnotationWorldPos(a);
+          animateCamera(wp.clone().add(new THREE.Vector3(70, 80, 90)), wp);
+        });
+        pinLayer.appendChild(el);
+        pinEls.push({ data: a, el });
+      }
+    }
+    initPins();
+
+    function getAnnotationWorldPos(a) {
+      let [x, y, z] = a.cad;
+      const ex = (state.mode === 'assembled' || state.mode === 'explode') ? state.explode : 0;
+      if (a.group === 'lid') z += ex * 115;
+      else if (a.group === 'bracket') z += ex * 62;
+      else if (a.group === 'pcb') z += ex * 55;
+      // Convert CAD (x,y,z) -> World (x, z, -y)
+      return new THREE.Vector3(x, z, -y);
+    }
+
+    function updatePins() {
+      const show = state.showPins && (state.mode === 'assembled' || state.mode === 'explode' || state.mode === 'full');
+      for (const p of pinEls) {
+        if (!show) { p.el.style.display = 'none'; continue; }
+        const wp = getAnnotationWorldPos(p.data);
+        wp.project(camera);
+        if (wp.z > 1) { p.el.style.display = 'none'; continue; }
+        const sx = (wp.x * 0.5 + 0.5) * window.innerWidth;
+        const sy = (-wp.y * 0.5 + 0.5) * window.innerHeight;
+        p.el.style.display = 'inline-flex';
+        p.el.style.left = `${sx}px`;
+        p.el.style.top = `${sy}px`;
+      }
+    }
+
+    // =========================================================================
+    // POINT-TO-POINT 3D RULER & CURSOR CAD COORDINATES
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const measureGroup = new THREE.Group();
+    scene.add(measureGroup);
+    let measurePts = [];
+
+    const hoverDot = new THREE.Mesh(
+      new THREE.SphereGeometry(1.6, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    hoverDot.visible = false;
+    scene.add(hoverDot);
+
+    function worldToCad(v) {
+      return { x: v.x, y: -v.z, z: v.y };
+    }
+
+    function getHitOnVisibleModels(clientX, clientY) {
+      pointer.x = (clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const targets = [];
+      Object.values(state.parts).forEach(p => { if (p.mesh && p.mesh.visible) targets.push(p.mesh); });
+      const hits = raycaster.intersectObjects(targets, false);
+      if (!hits.length) return null;
+      // Ignore points clipped away by active cross-section
+      if (state.clipAxis !== 'none') {
+        for (const h of hits) {
+          if (clipPlane.distanceToPoint(h.point) >= -0.05) return h;
+        }
+        return null;
+      }
+      return hits[0];
+    }
+
+    function clearMeasurement() {
+      measurePts = [];
+      while (measureGroup.children.length) {
+        const c = measureGroup.children.pop();
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) c.material.dispose();
+      }
+      document.getElementById('measureDist').textContent = 'Click điểm 1 trên mô hình...';
+      document.getElementById('measureDelta').textContent = 'ΔX: — | ΔY: — | ΔZ: —';
+    }
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const hit = getHitOnVisibleModels(e.clientX, e.clientY);
+      const hud = document.getElementById('cursorHud');
+      if (hit) {
+        const c = worldToCad(hit.point);
+        hud.innerHTML = `CAD: <strong>X: ${c.x.toFixed(1)}</strong> &nbsp;<strong>Y: ${c.y.toFixed(1)}</strong> &nbsp;<strong>Z: ${c.z.toFixed(1)}</strong> mm`;
+        hoverDot.position.copy(hit.point);
+        hoverDot.visible = state.rulerActive;
+      } else {
+        hoverDot.visible = false;
+      }
+    });
+
+    let pointerDownPos = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (!state.rulerActive || e.button !== 0) return;
+      const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (moved > 5) return; // Ignore orbit drags
+      const hit = getHitOnVisibleModels(e.clientX, e.clientY);
+      if (!hit) return;
+
+      if (measurePts.length >= 2) clearMeasurement();
+      measurePts.push(hit.point.clone());
+
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(2.0, 16, 16),
+        new THREE.MeshBasicMaterial({ color: measurePts.length === 1 ? 0x22c55e : 0xf43f5e })
+      );
+      marker.position.copy(hit.point);
+      measureGroup.add(marker);
+
+      if (measurePts.length === 1) {
+        const c1 = worldToCad(measurePts[0]);
+        document.getElementById('measureDist').textContent = 'Click điểm 2 để đo...';
+        document.getElementById('measureDelta').textContent = `P1: (${c1.x.toFixed(1)}, ${c1.y.toFixed(1)}, ${c1.z.toFixed(1)}) mm`;
+      } else if (measurePts.length === 2) {
+        const [p1, p2] = measurePts;
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+        const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
+        line.renderOrder = 999;
+        measureGroup.add(line);
+
+        const c1 = worldToCad(p1), c2 = worldToCad(p2);
+        const dist = p1.distanceTo(p2);
+        const dx = Math.abs(c2.x - c1.x);
+        const dy = Math.abs(c2.y - c1.y);
+        const dz = Math.abs(c2.z - c1.z);
+        document.getElementById('measureDist').textContent = `D = ${dist.toFixed(2)} mm`;
+        document.getElementById('measureDelta').textContent = `ΔX: ${dx.toFixed(1)} | ΔY: ${dy.toFixed(1)} | ΔZ: ${dz.toFixed(1)} mm`;
+      }
+    });
+
+    // =========================================================================
+    // SMOOTH CAMERA TRANSITIONS
+    // =========================================================================
+    let camAnim = null;
+    function animateCamera(targetPos, targetLook) {
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: targetPos.clone(),
+        startLook: controls.target.clone(),
+        endLook: targetLook.clone(),
+        t: 0,
+      };
+    }
+
+    function setCameraPreset(preset) {
+      const cy = state.mode === 'explode' ? 76 : 30;
+      const dist = state.mode === 'explode' ? 395 : (state.mode === 'print' ? 365 : 315);
+      const look = new THREE.Vector3(-18, cy, 0);
+      const map = {
+        iso:    new THREE.Vector3(dist * 0.66 - 18, cy + dist * 0.60, dist * 0.72),
+        front:  new THREE.Vector3(-18, cy + dist, 0.1),
+        back:   new THREE.Vector3(-18, cy - dist, 0.1),
+        top:    new THREE.Vector3(-18, cy + 40, -dist),
+        side:   new THREE.Vector3(dist - 18, cy + 10, 0),
+        inside: new THREE.Vector3(100, cy - 175, 145),
+      };
+      if (map[preset]) animateCamera(map[preset], look);
+    }
+
+    // =========================================================================
+    // DATA LOADING: HTTP LIVE + SNAPSHOT FALLBACK + DRAG/DROP + LIVE WATCH
+    // =========================================================================
+    function updateLiveBadge() {
+      const badge = document.getElementById('liveBadge');
+      const txt = document.getElementById('liveBadgeText');
+      if (state.isHttp && state.liveWatch) {
+        badge.className = 'status-pill live';
+        txt.textContent = 'Live Watch';
+      } else if (state.isHttp) {
+        badge.className = 'status-pill';
+        txt.textContent = 'Live Watch: Tắt';
+      } else {
+        badge.className = 'status-pill offline';
+        txt.textContent = 'Offline Snapshot';
+      }
+    }
+
+    async function fetchLiveFile(filename) {
+      const res = await fetch(`${filename}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const sig = `${res.headers.get('content-length') || ''}|${res.headers.get('last-modified') || ''}|${res.headers.get('etag') || ''}`;
+      const buf = await res.arrayBuffer();
+      return { buf, sig };
+    }
+
+    async function loadInitialModels() {
+      const loaderText = document.getElementById('loaderText');
+      let loadedLive = false;
+
+      if (state.isHttp) {
+        try {
+          loaderText.textContent = 'Đang nạp trực tiếp các file .stl từ thư mục dự án...';
+          for (const def of PART_DEFS) {
+            const { buf, sig } = await fetchLiveFile(def.file);
+            state.fileSig[def.file] = sig;
+            applyPartBuffer(def.id, buf, { source: 'live' });
+          }
+          try {
+            const scadRes = await fetch(`ThietKeHop_CuaBaoMat_Nhom13.scad?t=${Date.now()}`, { cache: 'no-store' });
+            if (scadRes.ok) {
+              state.fileSig['ThietKeHop_CuaBaoMat_Nhom13.scad'] = `${scadRes.headers.get('content-length')}|${scadRes.headers.get('last-modified')}`;
+              state.scadText = await scadRes.text();
+              renderScadParams(state.scadText);
+            }
+          } catch (_) {}
+          loadedLive = true;
+          state.liveWatch = true;
+          addLog('Đã kết nối thư mục gốc (HTTP) — bật tự động theo dõi file thay đổi.', 'ok');
+        } catch (err) {
+          console.warn('HTTP fetch failed, falling back to snapshot:', err);
+        }
+      }
+
+      if (!loadedLive) {
+        const snap = window.__STL_SNAPSHOT__;
+        if (snap && snap.stl) {
+          loaderText.textContent = 'Đang giải nén bản chụp STL (Chế độ mở trực tiếp)...';
+          for (const def of PART_DEFS) {
+            const item = snap.stl[def.file];
+            if (!item) continue;
+            const buf = await decodeGzBase64(item.gzBase64);
+            applyPartBuffer(def.id, buf, { source: 'snapshot' });
+          }
+          state.scadText = snap.scad || '';
+          renderScadParams(state.scadText);
+          addLog('Đã nạp từ Snapshot (mở trực tiếp file://). Kéo thả file .stl mới hoặc chạy mo_trinh_xem_3d.bat để tự động cập nhật.', 'warn');
+        } else {
+          showToast('Không tìm thấy stl_snapshot.js — hãy kéo thả file .stl vào cửa sổ!', 'warn');
+        }
+      }
+
+      updateLiveBadge();
+      setCameraPreset('iso');
+      document.getElementById('loader').classList.add('hidden');
+    }
+
+    let isPolling = false;
+    async function pollLiveChanges(manual = false) {
+      if (!state.isHttp) {
+        if (manual) showToast('Đang mở qua file://. Hãy chạy mo_trinh_xem_3d.bat để tự động quét, hoặc bấm "Nạp file mới".', 'warn');
+        return;
+      }
+      if (isPolling) return;
+      isPolling = true;
+      try {
+      let changedCount = 0;
+      for (const def of PART_DEFS) {
+        try {
+          const head = await fetch(`${def.file}?t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+          if (!head.ok) continue;
+          const sig = `${head.headers.get('content-length') || ''}|${head.headers.get('last-modified') || ''}|${head.headers.get('etag') || ''}`;
+          if (state.fileSig[def.file] && state.fileSig[def.file] !== sig) {
+            const prevStats = state.parts[def.id]?.stats;
+            const { buf } = await fetchLiveFile(def.file);
+            state.fileSig[def.file] = sig;
+            applyPartBuffer(def.id, buf, { source: 'live' });
+            const nextStats = state.parts[def.id].stats;
+            const dTris = prevStats ? (nextStats.tris - prevStats.tris) : 0;
+            const dVol = prevStats ? (nextStats.volumeCm3 - prevStats.volumeCm3) : 0;
+            const diffStr = prevStats
+              ? ` (${dTris >= 0 ? '+' : ''}${dTris} tris, ${dVol >= 0 ? '+' : ''}${dVol.toFixed(1)} cm³)`
+              : '';
+            addLog(`Tự động cập nhật ${def.file}${diffStr}`, 'ok');
+            showToast(`Đã cập nhật ${def.label}${diffStr}`, 'ok');
+            flashPartRow(def.id);
+            changedCount++;
+          }
+        } catch (_) {}
+      }
+
+      // Also check .scad changes
+      try {
+        const sHead = await fetch(`ThietKeHop_CuaBaoMat_Nhom13.scad?t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+        if (sHead.ok) {
+          const sig = `${sHead.headers.get('content-length')}|${sHead.headers.get('last-modified')}`;
+          if (state.fileSig['ThietKeHop_CuaBaoMat_Nhom13.scad'] && state.fileSig['ThietKeHop_CuaBaoMat_Nhom13.scad'] !== sig) {
+            state.fileSig['ThietKeHop_CuaBaoMat_Nhom13.scad'] = sig;
+            const r = await fetch(`ThietKeHop_CuaBaoMat_Nhom13.scad?t=${Date.now()}`, { cache: 'no-store' });
+            state.scadText = await r.text();
+            renderScadParams(state.scadText);
+            addLog('Đã cập nhật bảng thông số từ file .scad mới!', 'ok');
+            showToast('File .scad vừa thay đổi — đã cập nhật bảng thông số!', 'ok');
+            changedCount++;
+          }
+        }
+      } catch (_) {}
+
+      if (manual && changedCount === 0) {
+        showToast('Tất cả file STL & SCAD đều đang là bản mới nhất.', 'info');
+      }
+      } finally {
+        isPolling = false;
+      }
+    }
+
+    function flashPartRow(partId) {
+      const row = document.querySelector(`.part-item[data-part-id="${partId}"]`);
+      if (!row) return;
+      row.classList.add('updated');
+      setTimeout(() => row.classList.remove('updated'), 2600);
+    }
+
+    setInterval(() => {
+      if (state.isHttp && state.liveWatch) pollLiveChanges(false);
+    }, 3000);
+
+    // Handle local file uploads / drag & drop
+    function detectPartId(filename) {
+      const low = filename.toLowerCase();
+      if (low.includes('base') || low.includes('than')) return 'base';
+      if (low.includes('cover') || low.includes('nap')) return 'cover';
+      if (low.includes('loa') || low.includes('speaker') || low.includes('2415')) return 'speaker_bracket';
+      if (low.includes('bracket') || low.includes('nep') || low.includes('as608')) return 'bracket';
+      if (low.includes('full') || low.includes('laprap')) return 'full';
+      return 'full';
+    }
+
+    async function handleDroppedFiles(fileList) {
+      for (const f of fileList) {
+        const low = f.name.toLowerCase();
+        if (low.endsWith('.scad')) {
+          state.scadText = await f.text();
+          renderScadParams(state.scadText);
+          addLog(`Đã nạp thủ công file mã nguồn ${f.name}`, 'ok');
+          showToast(`Đã cập nhật thông số từ ${f.name}`, 'ok');
+        } else if (low.endsWith('.stl')) {
+          const partId = detectPartId(f.name);
+          const prevStats = state.parts[partId]?.stats;
+          const buf = await f.arrayBuffer();
+          applyPartBuffer(partId, buf, { source: 'upload' });
+          const nextStats = state.parts[partId].stats;
+          const dVol = prevStats ? (nextStats.volumeCm3 - prevStats.volumeCm3) : 0;
+          addLog(`Đã nạp file ${f.name} → ${partId.toUpperCase()} (${dVol >= 0 ? '+' : ''}${dVol.toFixed(1)} cm³)`, 'ok');
+          showToast(`Đã nạp ${f.name} vào vị trí ${state.parts[partId].def.label}`, 'ok');
+          flashPartRow(partId);
+          if (partId === 'full') setMode('full');
+        }
+      }
+    }
+
+    // =========================================================================
+    // EVENT BINDINGS
+    // =========================================================================
+    function setMode(mode) {
+      state.mode = mode;
+      document.querySelectorAll('#modePills .mode-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+      if (mode === 'explode') {
+        state.explode = 0.72;
+        document.getElementById('rngExplode').value = 72;
+        document.getElementById('valExplode').textContent = '72%';
+      } else if (mode === 'assembled') {
+        state.explode = 0;
+        document.getElementById('rngExplode').value = 0;
+        document.getElementById('valExplode').textContent = '0%';
+      } else if (mode === 'full' && state.parts.full) {
+        state.parts.full.visible = true;
+      }
+      applyTransforms();
+      renderPartsUI();
+      if (mode === 'print' || mode === 'explode' || mode === 'assembled') setCameraPreset('iso');
+    }
+
+    document.querySelectorAll('#modePills .mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+      });
+    });
+
+    document.getElementById('btnToggleSidebar').addEventListener('click', () => {
+      const closed = document.getElementById('sidebar').classList.toggle('collapsed');
+      document.body.classList.toggle('sidebar-closed', closed);
+    });
+
+    document.getElementById('btnShowAll').addEventListener('click', () => {
+      Object.values(state.parts).forEach(p => { p.visible = true; p.opacity = 1; });
+      applyShading();
+      applyTransforms();
+      renderPartsUI();
+    });
+
+    document.getElementById('chkComponents').addEventListener('change', (e) => {
+      state.showComponents = e.target.checked;
+      applyTransforms();
+    });
+
+    document.getElementById('chkWires').addEventListener('change', (e) => {
+      state.showWires = e.target.checked;
+      applyTransforms();
+    });
+
+    document.getElementById('chkBed').addEventListener('change', (e) => {
+      state.showBed = e.target.checked;
+      applyTransforms();
+    });
+
+    document.getElementById('rngExplode').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      state.explode = v / 100;
+      document.getElementById('valExplode').textContent = `${v}%`;
+      if (state.mode !== 'assembled' && state.mode !== 'explode') {
+        state.mode = v > 0 ? 'explode' : 'assembled';
+        document.querySelectorAll('#modePills .mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+      }
+      applyTransforms();
+    });
+
+    document.querySelectorAll('#printJobBtns .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.printJob = btn.dataset.job;
+        document.querySelectorAll('#printJobBtns .btn').forEach(b => b.classList.toggle('active', b === btn));
+        applyTransforms();
+      });
+    });
+
+    document.getElementById('bedSizeSelect').addEventListener('change', (e) => {
+      state.bedSize = Number(e.target.value);
+      rebuildBed(state.bedSize);
+      renderStatsUI();
+    });
+
+    document.querySelectorAll('#shadingBtns .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.shading = btn.dataset.shade;
+        document.querySelectorAll('#shadingBtns .btn').forEach(b => b.classList.toggle('active', b === btn));
+        applyShading();
+      });
+    });
+
+    document.querySelectorAll('#clipAxisBtns .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.clipAxis = btn.dataset.axis;
+        document.querySelectorAll('#clipAxisBtns .btn').forEach(b => b.classList.toggle('active', b === btn));
+        const wrap = document.getElementById('clipSliderWrap');
+        const rng = document.getElementById('rngClip');
+        if (state.clipAxis === 'none') {
+          wrap.style.display = 'none';
+        } else {
+          wrap.style.display = 'flex';
+          if (state.clipAxis === 'x') { rng.min = -75; rng.max = 75; rng.value = 0; }
+          if (state.clipAxis === 'y') { rng.min = -115; rng.max = 115; rng.value = 14; }
+          if (state.clipAxis === 'z') { rng.min = 0; rng.max = 180; rng.value = 42; }
+          state.clipVal = Number(rng.value);
+          document.getElementById('clipAxisLabel').textContent = `Cắt theo trục ${state.clipAxis.toUpperCase()}`;
+          document.getElementById('valClip').textContent = `${state.clipVal.toFixed(1)} mm`;
+        }
+        updateClipping();
+      });
+    });
+
+    document.getElementById('rngClip').addEventListener('input', (e) => {
+      state.clipVal = Number(e.target.value);
+      document.getElementById('valClip').textContent = `${state.clipVal.toFixed(1)} mm`;
+      updateClipping();
+    });
+
+    document.getElementById('btnFlipClip').addEventListener('click', () => {
+      state.clipFlip = !state.clipFlip;
+      updateClipping();
+    });
+
+    document.getElementById('rngInfill').addEventListener('input', (e) => {
+      state.infill = Number(e.target.value);
+      document.getElementById('valInfill').textContent = `${state.infill}%`;
+      renderStatsUI();
+    });
+
+    document.getElementById('selPrice').addEventListener('change', (e) => {
+      state.pricePerKg = Number(e.target.value);
+      renderStatsUI();
+    });
+
+    document.querySelectorAll('[data-cam]').forEach(btn => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    });
+
+    document.getElementById('btnResetView').addEventListener('click', () => setCameraPreset('iso'));
+
+    document.getElementById('btnRuler').addEventListener('click', () => {
+      state.rulerActive = !state.rulerActive;
+      document.getElementById('btnRuler').classList.toggle('active', state.rulerActive);
+      document.getElementById('viewport').classList.toggle('ruler-active', state.rulerActive);
+      document.getElementById('measureHud').style.display = state.rulerActive ? 'block' : 'none';
+      if (!state.rulerActive) {
+        hoverDot.visible = false;
+        clearMeasurement();
+      }
+    });
+
+    document.getElementById('btnClearMeasure').addEventListener('click', clearMeasurement);
+
+    document.getElementById('btnPins').addEventListener('click', () => {
+      state.showPins = !state.showPins;
+      document.getElementById('btnPins').classList.toggle('active', state.showPins);
+    });
+
+    document.getElementById('btnScreenshot').addEventListener('click', () => {
+      renderer.render(scene, camera);
+      const a = document.createElement('a');
+      a.download = `nhom13_3d_${state.mode}_${Date.now()}.png`;
+      a.href = renderer.domElement.toDataURL('image/png');
+      a.click();
+      showToast('Đã lưu ảnh chụp mô hình 3D (PNG)!', 'ok');
+    });
+
+    document.getElementById('btnTheme').addEventListener('click', () => {
+      const isLight = document.body.classList.toggle('light');
+      document.getElementById('btnTheme').textContent = isLight ? '☾' : '☀';
+      rebuildBed(state.bedSize);
+    });
+
+    document.getElementById('liveBadge').addEventListener('click', () => {
+      if (state.isHttp) {
+        state.liveWatch = !state.liveWatch;
+        updateLiveBadge();
+        showToast(state.liveWatch ? 'Đã bật tự động theo dõi file (mỗi 2 giây)' : 'Đã tạm dừng Live Watch', 'info');
+      } else {
+        showToast('Đang mở file trực tiếp (file://). Chạy mo_trinh_xem_3d.bat để bật tự động cập nhật khi bạn xuất STL mới!', 'warn');
+      }
+    });
+
+    document.getElementById('btnManualReload').addEventListener('click', () => pollLiveChanges(true));
+
+    const fileInput = document.getElementById('fileInput');
+    document.getElementById('btnLoadFiles').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files?.length) handleDroppedFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    // Drag & Drop anywhere on window
+    const dropOverlay = document.getElementById('dropOverlay');
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault(); dragCounter++; dropOverlay.classList.add('show');
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('dragleave', () => {
+      dragCounter--; if (dragCounter <= 0) { dragCounter = 0; dropOverlay.classList.remove('show'); }
+    });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault(); dragCounter = 0; dropOverlay.classList.remove('show');
+      if (e.dataTransfer?.files?.length) handleDroppedFiles(e.dataTransfer.files);
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      const k = e.key.toLowerCase();
+      if (k === 'r') document.getElementById('btnRuler').click();
+      if (k === 'b') document.getElementById('btnToggleSidebar').click();
+      if (k === '1') setMode('assembled');
+      if (k === '2') setMode('explode');
+      if (k === '3') setMode('print');
+      if (k === '4') setMode('full');
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // MAIN RENDER LOOP
+    // =========================================================================
+    function animate() {
+      requestAnimationFrame(animate);
+      if (camAnim) {
+        camAnim.t = Math.min(1, camAnim.t + 0.08);
+        const ease = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startLook, camAnim.endLook, ease);
+        if (camAnim.t >= 1) camAnim = null;
+      }
+      controls.update();
+      updatePins();
+      renderer.render(scene, camera);
+    }
+
+    // Boot
+    rebuildBed(state.bedSize);
+    renderChecklist();
+    animate();
+    loadInitialModels();
+  </script>
+</body>
+</html>
