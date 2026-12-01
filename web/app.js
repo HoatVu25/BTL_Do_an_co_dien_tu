@@ -34,6 +34,12 @@ const state = {
     rfidLearnActive: false,
     rfidLearnPending: false,
     fpEnrollActive: false,
+    settingsDirty: false,
+    wifiDirty: false,
+    firebaseDirty: false,
+    fpIdDirty: false,
+    configHoldUntilMs: 0,
+    audioHoldUntilMs: 0,
     doorUnlocked: false,
     unlockRemainingMs: 0,
     unlockTotalMs: 3000,
@@ -196,7 +202,7 @@ function connectLocalWebSocket() {
 
 function handleLocalWsMessage(msg) {
     if (msg.type === "FULL_SYNC") {
-        if (msg.config) state.config = { ...state.config, ...msg.config };
+        if (msg.config) mergeIncomingConfig(msg.config);
         if (Array.isArray(msg.fingerprints)) state.fingerprints = msg.fingerprints;
         if (Array.isArray(msg.rfidCards)) state.rfidCards = msg.rfidCards;
         if (Array.isArray(msg.logs)) state.logs = msg.logs;
@@ -264,7 +270,7 @@ function applyFirebaseSnapshot(data) {
     }
 
     if (data.config && typeof data.config === "object") {
-        state.config = { ...state.config, ...data.config };
+        mergeIncomingConfig(data.config);
     }
     state.fingerprints = Array.isArray(data.fingerprints) ? data.fingerprints.filter(Boolean) : [];
     state.rfidCards = Array.isArray(data.rfidCards) ? data.rfidCards.filter(Boolean) : [];
@@ -664,8 +670,45 @@ function renderUsers() {
     let nextId = 1;
     while (usedIds.has(nextId) && nextId < 162) nextId++;
     const idInput = document.getElementById("fpIdInput");
-    if (document.activeElement !== idInput) idInput.value = String(nextId);
+    if (!state.fpIdDirty && document.activeElement !== idInput) idInput.value = String(nextId);
     renderRfidLearnStatus();
+}
+
+function mergeIncomingConfig(incoming) {
+    if (!incoming || typeof incoming !== "object") return;
+    const now = Date.now();
+    const holdSecurity = now < state.configHoldUntilMs;
+    const holdAudio = now < state.audioHoldUntilMs;
+
+    if (!holdSecurity) {
+        if (typeof incoming.securityMode === "number") state.config.securityMode = incoming.securityMode;
+        if (typeof incoming.dualTimeoutSec === "number") state.config.dualTimeoutSec = incoming.dualTimeoutSec;
+        if (typeof incoming.pinCode === "string") state.config.pinCode = incoming.pinCode;
+        if (typeof incoming.unlockDurationSec === "number") state.config.unlockDurationSec = incoming.unlockDurationSec;
+        if (typeof incoming.maxWrongAttempts === "number") state.config.maxWrongAttempts = incoming.maxWrongAttempts;
+    } else if (
+        incoming.securityMode === state.config.securityMode &&
+        incoming.pinCode === state.config.pinCode &&
+        incoming.unlockDurationSec === state.config.unlockDurationSec &&
+        incoming.dualTimeoutSec === state.config.dualTimeoutSec &&
+        incoming.maxWrongAttempts === state.config.maxWrongAttempts
+    ) {
+        /* ESP32 đã xác nhận đồng bộ xong cấu hình mới -> thả khóa giữ sớm */
+        state.configHoldUntilMs = 0;
+    }
+
+    if (!holdAudio) {
+        if (typeof incoming.audioEnabled === "boolean") state.config.audioEnabled = incoming.audioEnabled;
+        if (typeof incoming.audioVolume === "number") state.config.audioVolume = incoming.audioVolume;
+    } else if (
+        incoming.audioEnabled === state.config.audioEnabled &&
+        incoming.audioVolume === state.config.audioVolume
+    ) {
+        state.audioHoldUntilMs = 0;
+    }
+
+    if (typeof incoming.wifiSsid === "string") state.config.wifiSsid = incoming.wifiSsid;
+    if (typeof incoming.firebaseUrl === "string") state.config.firebaseUrl = incoming.firebaseUrl;
 }
 
 function renderKpisAndHealth() {
@@ -689,36 +732,57 @@ function renderKpisAndHealth() {
     });
 }
 
-function syncSettingsFormFromState() {
+function updateSaveSettingsBtnUi() {
+    const btn = document.querySelector('#formSettings button[type="submit"]');
+    if (!btn) return;
+    btn.textContent = state.settingsDirty ? "Lưu cấu hình bảo mật (Chưa lưu)" : "Lưu cấu hình bảo mật";
+}
+
+function syncSettingsFormFromState(force = false) {
     const activeEl = document.activeElement;
-    const r = document.querySelector(`input[name="securityMode"][value="${state.config.securityMode}"]`);
-    if (r) r.checked = true;
+    const now = Date.now();
+    const lockSecurityForm = !force && (state.settingsDirty || now < state.configHoldUntilMs);
+    const lockAudioForm = !force && (now < state.audioHoldUntilMs);
 
-    const pinEl = document.getElementById("settingPinCode");
-    if (activeEl !== pinEl) pinEl.value = state.config.pinCode || "123456";
+    if (!lockSecurityForm) {
+        const r = document.querySelector(`input[name="securityMode"][value="${state.config.securityMode}"]`);
+        if (r) r.checked = true;
 
-    const unlockEl = document.getElementById("settingUnlockSec");
-    if (activeEl !== unlockEl) unlockEl.value = state.config.unlockDurationSec || 3;
+        const pinEl = document.getElementById("settingPinCode");
+        if (activeEl !== pinEl) pinEl.value = state.config.pinCode || "123456";
 
-    const dualEl = document.getElementById("settingDualTimeout");
-    if (activeEl !== dualEl) dualEl.value = state.config.dualTimeoutSec || 15;
+        const unlockEl = document.getElementById("settingUnlockSec");
+        if (activeEl !== unlockEl) unlockEl.value = state.config.unlockDurationSec || 3;
 
-    const wrongEl = document.getElementById("settingMaxWrong");
-    if (activeEl !== wrongEl) wrongEl.value = state.config.maxWrongAttempts || 5;
+        const dualEl = document.getElementById("settingDualTimeout");
+        if (activeEl !== dualEl) dualEl.value = state.config.dualTimeoutSec || 15;
 
-    document.getElementById("settingAudioEnabled").checked = state.config.audioEnabled !== false;
+        const wrongEl = document.getElementById("settingMaxWrong");
+        if (activeEl !== wrongEl) wrongEl.value = state.config.maxWrongAttempts || 5;
+    }
 
-    const volEl = document.getElementById("settingVolume");
-    if (activeEl !== volEl) {
-        volEl.value = state.config.audioVolume ?? 25;
-        document.getElementById("volumeReadout").textContent = `${state.config.audioVolume ?? 25} / 30`;
+    if (!lockAudioForm) {
+        const audioEl = document.getElementById("settingAudioEnabled");
+        if (audioEl) audioEl.checked = state.config.audioEnabled !== false;
+
+        const volEl = document.getElementById("settingVolume");
+        if (volEl && activeEl !== volEl) {
+            volEl.value = state.config.audioVolume ?? 25;
+            document.getElementById("volumeReadout").textContent = `${state.config.audioVolume ?? 25} / 30`;
+        }
     }
 
     const ssidEl = document.getElementById("wifiSsidInput");
-    if (activeEl !== ssidEl && state.config.wifiSsid) ssidEl.value = state.config.wifiSsid;
+    if (ssidEl && !state.wifiDirty && activeEl !== ssidEl && state.config.wifiSsid) {
+        ssidEl.value = state.config.wifiSsid;
+    }
 
     const fbEl = document.getElementById("firebaseUrlInput");
-    if (activeEl !== fbEl && state.config.firebaseUrl) fbEl.value = state.config.firebaseUrl;
+    if (fbEl && !state.firebaseDirty && activeEl !== fbEl && state.config.firebaseUrl) {
+        fbEl.value = state.config.firebaseUrl;
+    }
+
+    updateSaveSettingsBtnUi();
 }
 
 function renderAll() {
@@ -804,6 +868,10 @@ function bindEvents() {
         }
     });
 
+    document.getElementById("fpIdInput").addEventListener("input", () => {
+        state.fpIdDirty = true;
+    });
+
     document.getElementById("formAddFingerprint").addEventListener("submit", (e) => {
         e.preventDefault();
         const id = parseInt(document.getElementById("fpIdInput").value, 10);
@@ -814,6 +882,7 @@ function bindEvents() {
             return;
         }
         if (sendCmd({ action: "ENROLL_FP", id, name })) {
+            state.fpIdDirty = false;
             const waitMsg = state.transport === "cloud"
                 ? "Đang gửi lệnh tới ESP32 — Vui lòng CHỜ báo 'Bước 1/2' (hoặc nhìn LCD) rồi mới đặt ngón tay..."
                 : "Đang kích hoạt cảm biến AS608, vui lòng đặt ngón tay lên cảm biến...";
@@ -880,38 +949,73 @@ function bindEvents() {
         document.getElementById("btnTogglePin").textContent = showing ? "Hiện" : "Ẩn";
     });
 
-    function pushConfig() {
+    function markSettingsDirty() {
+        state.settingsDirty = true;
+        updateSaveSettingsBtnUi();
+    }
+
+    document.querySelectorAll('input[name="securityMode"]').forEach((radio) => {
+        radio.addEventListener("change", markSettingsDirty);
+    });
+    ["settingPinCode", "settingUnlockSec", "settingDualTimeout", "settingMaxWrong"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener("input", markSettingsDirty);
+            el.addEventListener("change", markSettingsDirty);
+        }
+    });
+
+    function pushSecurityConfig() {
         const checked = document.querySelector('input[name="securityMode"]:checked');
-        state.config = {
-            ...state.config,
+        const pin = document.getElementById("settingPinCode").value.trim();
+        if (!/^\d{4,8}$/.test(pin)) {
+            showToast("Mã PIN phải gồm 4 đến 8 chữ số (0–9)");
+            return false;
+        }
+        const nextSecurity = {
             securityMode: checked ? parseInt(checked.value, 10) : 1,
-            pinCode: document.getElementById("settingPinCode").value.trim(),
+            pinCode: pin,
             unlockDurationSec: Math.max(1, Math.min(10, parseInt(document.getElementById("settingUnlockSec").value, 10) || 3)),
             dualTimeoutSec: Math.max(5, Math.min(60, parseInt(document.getElementById("settingDualTimeout").value, 10) || 15)),
-            maxWrongAttempts: Math.max(3, Math.min(10, parseInt(document.getElementById("settingMaxWrong").value, 10) || 5)),
-            audioEnabled: document.getElementById("settingAudioEnabled").checked,
-            audioVolume: parseInt(document.getElementById("settingVolume").value, 10)
+            maxWrongAttempts: Math.max(3, Math.min(10, parseInt(document.getElementById("settingMaxWrong").value, 10) || 5))
         };
-        return sendCmd({ action: "SAVE_CONFIG", config: state.config });
+        state.config = { ...state.config, ...nextSecurity };
+        state.settingsDirty = false;
+        state.configHoldUntilMs = Date.now() + 5000;
+        updateSaveSettingsBtnUi();
+        renderKpisAndHealth();
+        return sendCmd({ action: "SAVE_CONFIG", config: nextSecurity });
+    }
+
+    function pushAudioConfig() {
+        const nextAudio = {
+            audioEnabled: document.getElementById("settingAudioEnabled").checked,
+            audioVolume: Math.max(0, Math.min(30, parseInt(document.getElementById("settingVolume").value, 10) || 0))
+        };
+        state.config = { ...state.config, ...nextAudio };
+        state.audioHoldUntilMs = Date.now() + 5000;
+        renderKpisAndHealth();
+        return sendCmd({ action: "SAVE_CONFIG", config: nextAudio });
     }
 
     document.getElementById("formSettings").addEventListener("submit", (e) => {
         e.preventDefault();
-        if (pushConfig()) showToast("Đã lưu cấu hình bảo mật");
+        if (pushSecurityConfig()) showToast("Đã lưu cấu hình bảo mật");
     });
 
     document.getElementById("settingAudioEnabled").addEventListener("change", () => {
-        if (pushConfig()) {
+        if (pushAudioConfig()) {
             showToast(state.config.audioEnabled ? "Đã bật âm thanh thông báo" : "Đã tắt âm thanh thông báo");
         }
     });
 
     document.getElementById("settingVolume").addEventListener("input", (e) => {
+        state.audioHoldUntilMs = Date.now() + 3000;
         document.getElementById("volumeReadout").textContent = `${e.target.value} / 30`;
     });
 
     document.getElementById("settingVolume").addEventListener("change", () => {
-        if (pushConfig()) showToast(`Đã chỉnh âm lượng: ${state.config.audioVolume}/30`);
+        if (pushAudioConfig()) showToast(`Đã chỉnh âm lượng: ${state.config.audioVolume}/30`);
     });
 
     document.querySelectorAll("[data-track]").forEach((btn) => {
@@ -923,6 +1027,10 @@ function bindEvents() {
         });
     });
 
+    document.getElementById("wifiSsidInput").addEventListener("input", () => {
+        state.wifiDirty = true;
+    });
+
     document.getElementById("formWifi").addEventListener("submit", (e) => {
         e.preventDefault();
         const ssid = document.getElementById("wifiSsidInput").value.trim();
@@ -932,9 +1040,14 @@ function bindEvents() {
             return;
         }
         if (sendCmd({ action: "SAVE_WIFI", ssid, password })) {
+            state.wifiDirty = false;
             showToast("Đã lưu Wi-Fi — Thiết bị đang kết nối lại...");
             document.getElementById("wifiPassInput").value = "";
         }
+    });
+
+    document.getElementById("firebaseUrlInput").addEventListener("input", () => {
+        state.firebaseDirty = true;
     });
 
     document.getElementById("formFirebase").addEventListener("submit", (e) => {
@@ -945,6 +1058,7 @@ function bindEvents() {
             showToast("URL Firebase phải bắt đầu bằng https://");
             return;
         }
+        state.firebaseDirty = false;
         state.firebaseUrl = url;
         state.firebaseAuth = auth;
         localStorage.setItem("smartdoor_fb_url", url);
@@ -955,6 +1069,7 @@ function bindEvents() {
                 showToast("Đã lưu cấu hình Firebase lên ESP32-S3");
             }
         } else {
+            state.fbInitialized = false;
             connectFirebaseCloud();
             showToast("Đang kết nối tới Firebase Cloud...");
         }
