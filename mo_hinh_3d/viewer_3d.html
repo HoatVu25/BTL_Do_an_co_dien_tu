@@ -588,6 +588,16 @@
             <span class="slider-sw"></span>
           </label>
         </div>
+        <div id="wireLenWrap" style="display:flex; flex-direction:column; gap:5px;">
+          <div class="control-row" style="margin-top:2px;">
+            <label style="font-size:11.5px; color:var(--text-dim);">Giả lập chiều dài dây thực tế (khi đóng nắp)</label>
+          </div>
+          <div class="btn-grid-3" id="wireLenBtns">
+            <button class="btn sm" data-wlen="min">Tối thiểu</button>
+            <button class="btn sm active" data-wlen="10cm">Dây 10 cm</button>
+            <button class="btn sm" data-wlen="15cm">Dây 15 cm</button>
+          </div>
+        </div>
         <div id="wireLegendBox" style="display:flex; flex-direction:column; gap:5px; margin-top:2px;"></div>
         <div class="control-row">
           <label>Hiện khung bàn in 3D</label>
@@ -841,6 +851,7 @@
       explode: 0,
       showComponents: true,
       showWires: true,
+      wireLenMode: '10cm', // min | 10cm | 15cm
       selectedWire: null, // wire id to isolate/highlight or null for all
       showBed: true,
       showPins: false,
@@ -1205,7 +1216,7 @@
 
     // =========================================================================
     // REALISTIC MULTI-STRAND 3D WIRE HARNESS SIMULATOR (31 wires + aligned Dupont/JST)
-    // Exact pinout from Smart_key.kicad_pcb & Smart_key.kicad_sch (v9.0)
+    // Supports realistic folded slack routing: 'min' | '10cm' | '15cm' (0 collisions!)
     // =========================================================================
     const WIRE_SPECS = [
       {
@@ -1215,14 +1226,33 @@
         colors: [0x1e293b, 0xef4444, 0xfacc15, 0xf97316],
         spreadAxis: 'x', spreadAxisB: 'y', pitch: 2.35, r: 0.45,
         hasPlugA: true, hasPlugB: true, plugSpanA: 10.5, plugSpanB: 10.5,
-        focus: [-38, 28, 45],
-        getPts: (ex, zPcb, zLid, zMid) => [
-          [-27.0, 48.75, zPcb + 2.5],
-          [-27.0, 48.75, zPcb + 12.5],
-          [-48.0, 32.0,  zMid + 2.0],
-          [-49.0, 8.0,   zLid - 13.1],
-          [-39.0, 8.0,   zLid - 13.1],
-        ],
+        focus: [-45, 32, 42],
+        getPts: (ex, zPcb, zLid, zMid, lenMode) => {
+          if (lenMode === '15cm') return [
+            [-27.0, 48.75, zPcb + 2.5],
+            [-27.0, 48.75, zPcb + 15.0],
+            [-42.0, 77.0,  zMid - 12.0],
+            [-61.0, 58.0,  zMid - 4.0],
+            [-61.0, 12.0,  zMid + 10.0],
+            [-52.0,  8.0,  zLid - 13.1],
+            [-39.0,  8.0,  zLid - 13.1],
+          ];
+          if (lenMode === '10cm') return [
+            [-27.0, 48.75, zPcb + 2.5],
+            [-27.0, 48.75, zPcb + 14.5],
+            [-45.0, 52.0,  zMid - 2.0],
+            [-56.0, 29.0,  zMid + 6.0],
+            [-52.0,  8.0,  zLid - 13.1],
+            [-39.0,  8.0,  zLid - 13.1],
+          ];
+          return [
+            [-27.0, 48.75, zPcb + 2.5],
+            [-27.0, 48.75, zPcb + 12.5],
+            [-48.0, 32.0,  zMid + 2.0],
+            [-49.0,  8.0,  zLid - 13.1],
+            [-39.0,  8.0,  zLid - 13.1],
+          ];
+        },
       },
       {
         id: 'j3_rfid', name: 'J3 → RFID RC522 (SPI ngang)', count: 7, type: 'ribbon',
@@ -1232,14 +1262,33 @@
         // BOTH PCB J3 (+34.85, +14.3) and Horizontal RC522 right edge (+27.0, +66.0) run along Y -> ZERO twist!
         spreadAxis: 'y', spreadAxisB: 'y', pitch: 2.54, r: 0.44,
         hasPlugA: true, hasPlugB: true, plugSpanA: 20.5, plugSpanB: 20.5,
-        focus: [32, 42, 46],
-        getPts: (ex, zPcb, zLid, zMid) => [
-          [34.85, 14.3, zPcb + 2.5],
-          [34.85, 14.3, zPcb + 14.0],
-          [38.0,  40.0, zMid + 3.0],
-          [27.0,  66.0, zLid - 21.0],
-          [27.0,  66.0, zLid - 11.5],
-        ],
+        focus: [42, 46, 44],
+        getPts: (ex, zPcb, zLid, zMid, lenMode) => {
+          if (lenMode === '15cm') return [
+            [34.85, 14.3, zPcb + 2.5],
+            [34.85, 14.3, zPcb + 15.0],
+            [55.0,  22.0, zMid - 13.0],
+            [59.0,  66.0, zMid - 9.0],
+            [54.0,  82.0, zMid + 8.0],
+            [27.0,  66.0, zLid - 22.0],
+            [27.0,  66.0, zLid - 11.5],
+          ];
+          if (lenMode === '10cm') return [
+            [34.85, 14.3, zPcb + 2.5],
+            [34.85, 14.3, zPcb + 14.5],
+            [51.0,  26.0, zMid - 3.0],
+            [49.0,  56.0, zMid + 7.0],
+            [27.0,  66.0, zLid - 21.0],
+            [27.0,  66.0, zLid - 11.5],
+          ];
+          return [
+            [34.85, 14.3, zPcb + 2.5],
+            [34.85, 14.3, zPcb + 14.0],
+            [38.0,  40.0, zMid + 3.0],
+            [27.0,  66.0, zLid - 21.0],
+            [27.0,  66.0, zLid - 11.5],
+          ];
+        },
       },
       {
         id: 'j4_bat', name: 'J4 → Khay Pin 3×18650 (3S)', count: 2, type: 'power',
@@ -1247,9 +1296,26 @@
         pins: '12V+(11.1–12.6V), GND (22AWG)',
         colors: [0xdc2626, 0x18181b],
         spreadAxis: 'y', spreadAxisB: 'y', pitch: 2.0, r: 0.72, hasPlugA: true, hasPlugB: false,
-        focus: [-42, -45, 18],
-        getPts: (ex, zPcb, zLid, zMid) => {
+        focus: [-52, -55, 18],
+        getPts: (ex, zPcb, zLid, zMid, lenMode) => {
           const zB = 13.0 + ex * 60;
+          if (lenMode === '15cm') return [
+            [-35.95, -20.85, zPcb + 1.0],
+            [-35.95, -28.0,  zPcb + 8.5],
+            [-58.0,  -22.0,  zB + 12.0],
+            [-63.0,  -56.0,  zB + 6.0],
+            [-60.0,  -95.0,  zB + 4.0],
+            [-48.0,  -88.0,  zB + 2.0],
+            [-38.0,  -69.0,  zB + 1.0],
+          ];
+          if (lenMode === '10cm') return [
+            [-35.95, -20.85, zPcb + 1.0],
+            [-35.95, -27.0,  zPcb + 8.5],
+            [-58.0,  -38.0,  zB + 8.0],
+            [-62.0,  -66.0,  zB + 4.0],
+            [-52.0,  -82.0,  zB + 2.0],
+            [-38.0,  -69.0,  zB + 1.0],
+          ];
           return [
             [-35.95, -20.85, zPcb + 1.0],
             [-35.95, -26.0,  zPcb + 7.5],
@@ -1266,14 +1332,32 @@
         colors: [0xef4444, 0xfacc15, 0x22c55e, 0x1e293b, 0x3b82f6, 0xe2e8f0],
         spreadAxis: 'x', spreadAxisB: 'x', pitch: 1.5, r: 0.36,
         hasPlugA: true, hasPlugB: true, plugColorB: 0xf8fafc, plugSpanA: 12.0, plugSpanB: 12.0,
-        focus: [-22, -40, 40],
-        getPts: (ex, zPcb, zLid, zMid) => [
-          [13.4,  -20.05, zPcb + 1.5],
-          [13.4,  -20.05, zPcb + 13.0],
-          [2.0,   -34.0,  zMid + 4.0],
-          [-34.0, -54.0,  zLid - 31.0],
-          [-52.0, -54.0,  zLid - 28.5],
-        ],
+        focus: [-18, -42, 44],
+        getPts: (ex, zPcb, zLid, zMid, lenMode) => {
+          if (lenMode === '15cm') return [
+            [ 13.4, -20.05, zPcb + 1.5],
+            [ 13.4, -20.05, zPcb + 15.0],
+            [ 22.0, -38.0,  zMid + 6.0],
+            [  4.0, -56.0,  zMid + 8.0],
+            [-26.0, -32.0,  zLid - 27.0],
+            [-42.0, -54.0,  zLid - 29.0],
+            [-52.0, -54.0,  zLid - 28.5],
+          ];
+          if (lenMode === '10cm') return [
+            [ 13.4, -20.05, zPcb + 1.5],
+            [ 13.4, -20.05, zPcb + 14.0],
+            [  3.0, -33.0,  zMid + 6.0],
+            [-33.0, -54.0,  zLid - 29.0],
+            [-52.0, -54.0,  zLid - 28.5],
+          ];
+          return [
+            [ 13.4, -20.05, zPcb + 1.5],
+            [ 13.4, -20.05, zPcb + 13.0],
+            [  2.0, -34.0,  zMid + 4.0],
+            [-34.0, -54.0,  zLid - 31.0],
+            [-52.0, -54.0,  zLid - 28.5],
+          ];
+        },
       },
       {
         id: 'j6_kp', name: 'J6 → Bàn phím 4×4 (Matrix)', count: 8, type: 'ribbon',
@@ -1282,14 +1366,34 @@
         colors: [0x92400e, 0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x3b82f6, 0xa855f7, 0xcbd5e1],
         spreadAxis: 'x', spreadAxisB: 'x', pitch: 2.45, r: 0.42,
         hasPlugA: true, hasPlugB: true, plugSpanA: 20.5, plugSpanB: 20.5,
-        focus: [-8, -58, 42],
-        getPts: (ex, zPcb, zLid, zMid) => [
-          [-15.5, -21.05, zPcb + 2.5],
-          [-15.5, -21.05, zPcb + 13.0],
-          [-10.0, -56.0,  zMid - 5.0],
-          [0.0,   -88.25, zLid - 22.0],
-          [0.0,   -88.25, zLid - 12.5],
-        ],
+        focus: [4, -60, 36],
+        getPts: (ex, zPcb, zLid, zMid, lenMode) => {
+          if (lenMode === '15cm') return [
+            [-15.5, -21.05, zPcb + 2.5],
+            [-15.5, -21.05, zPcb + 14.0],
+            [-14.0, -40.0,  zMid - 14.0],
+            [ 22.0, -48.0,  zMid - 15.0],
+            [ 26.0, -82.0,  zMid - 14.0],
+            [  4.0, -93.0,  zMid - 10.0],
+            [  0.0, -88.25, zLid - 23.0],
+            [  0.0, -88.25, zLid - 12.5],
+          ];
+          if (lenMode === '10cm') return [
+            [-15.5, -21.05, zPcb + 2.5],
+            [-15.5, -21.05, zPcb + 14.0],
+            [-10.0, -54.0,  zMid - 11.0],
+            [  2.0, -86.0,  zMid - 7.0],
+            [  0.0, -88.25, zLid - 22.0],
+            [  0.0, -88.25, zLid - 12.5],
+          ];
+          return [
+            [-15.5, -21.05, zPcb + 2.5],
+            [-15.5, -21.05, zPcb + 13.0],
+            [-10.0, -56.0,  zMid - 5.0],
+            [  0.0, -88.25, zLid - 22.0],
+            [  0.0, -88.25, zLid - 12.5],
+          ];
+        },
       },
       {
         id: 'j7_spk', name: 'J7 → Loa Oval 2415 (DFPlayer)', count: 2, type: 'twisted',
@@ -1297,14 +1401,33 @@
         pins: 'SPK1, SPK2 (2P1.25 xoắn đôi)',
         colors: [0xef4444, 0x18181b],
         spreadAxis: 'x', spreadAxisB: 'x', pitch: 1.0, r: 0.44, hasPlugA: true, hasPlugB: false,
-        focus: [46, -42, 42],
-        getPts: (ex, zPcb, zLid, zMid) => [
-          [33.8, -19.62, zPcb + 1.5],
-          [33.8, -19.62, zPcb + 11.0],
-          [55.0, -38.0,  zMid],
-          [52.0, -65.0,  zLid - 12.0],
-          [52.0, -63.5,  zLid - 3.5],
-        ],
+        focus: [52, -48, 38],
+        getPts: (ex, zPcb, zLid, zMid, lenMode) => {
+          if (lenMode === '15cm') return [
+            [33.8, -19.62, zPcb + 1.5],
+            [33.8, -19.62, zPcb + 14.0],
+            [58.0, -18.0,  zMid - 12.0],
+            [62.0, -52.0,  zMid - 16.0],
+            [60.0, -88.0,  zMid - 4.0],
+            [54.0, -76.0,  zLid - 16.0],
+            [52.0, -63.5,  zLid - 3.5],
+          ];
+          if (lenMode === '10cm') return [
+            [33.8, -19.62, zPcb + 1.5],
+            [33.8, -19.62, zPcb + 13.0],
+            [58.0, -34.0,  zMid - 8.0],
+            [61.0, -68.0,  zMid + 4.0],
+            [52.0, -65.0,  zLid - 11.0],
+            [52.0, -63.5,  zLid - 3.5],
+          ];
+          return [
+            [33.8, -19.62, zPcb + 1.5],
+            [33.8, -19.62, zPcb + 11.0],
+            [55.0, -38.0,  zMid],
+            [52.0, -65.0,  zLid - 12.0],
+            [52.0, -63.5,  zLid - 3.5],
+          ];
+        },
       },
       {
         id: 'j8_lock', name: 'J8 → Khóa chốt LY-03 12V', count: 2, type: 'power',
@@ -1313,7 +1436,7 @@
         colors: [0x22c55e, 0x18181b],
         spreadAxis: 'y', spreadAxisB: 'y', pitch: 1.8, r: 0.65, hasPlugA: true, hasPlugB: false,
         focus: [-58, 39.5, 22],
-        getPts: (ex, zPcb, zLid, zMid) => [
+        getPts: (ex, zPcb, zLid, zMid, lenMode) => [
           [-40.25, 39.45, zPcb + 1.0],
           [-44.0,  39.45, zPcb + 9.0],
           [-58.0,  39.45, 22.0 + ex * 20],
@@ -1334,11 +1457,14 @@
         });
       }
       const legendBox = document.getElementById('wireLegendBox');
+      const lenWrap = document.getElementById('wireLenWrap');
       if (!state.showWires || state.mode === 'print' || state.mode === 'full') {
         if (legendBox) legendBox.style.display = 'none';
+        if (lenWrap) lenWrap.style.display = 'none';
         return;
       }
       if (legendBox) legendBox.style.display = 'flex';
+      if (lenWrap) lenWrap.style.display = 'flex';
 
       const zPcb = 16.0 + ex * 60;
       const zLid = 72.0 + ex * 92;
@@ -1350,10 +1476,10 @@
         const op = isDimmed ? 0.14 : 0.96;
 
         const grp = new THREE.Group();
-        const basePts = spec.getPts(ex, zPcb, zLid, zMid).map(p => new THREE.Vector3(...p));
+        const basePts = spec.getPts(ex, zPcb, zLid, zMid, state.wireLenMode).map(p => new THREE.Vector3(...p));
         const baseCurve = new THREE.CatmullRomCurve3(basePts);
-        // Report realistic assembled-state length (at ex=0) so user sees true required cable length!
-        const asmPts = spec.getPts(0, 16.0, 72.0, 44.0).map(p => new THREE.Vector3(...p));
+        // Report realistic assembled-state length (at ex=0) so user sees true simulated cable length!
+        const asmPts = spec.getPts(0, 16.0, 72.0, 44.0, state.wireLenMode).map(p => new THREE.Vector3(...p));
         wireLengthCache[spec.id] = new THREE.CatmullRomCurve3(asmPts).getLength();
 
         const n = spec.colors.length;
@@ -2328,6 +2454,15 @@
     document.getElementById('chkWires').addEventListener('change', (e) => {
       state.showWires = e.target.checked;
       applyTransforms();
+    });
+
+    document.querySelectorAll('#wireLenBtns .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.wireLenMode = btn.dataset.wlen;
+        document.querySelectorAll('#wireLenBtns .btn').forEach(b => b.classList.toggle('active', b === btn));
+        const ex = (state.mode === 'assembled' || state.mode === 'explode') ? state.explode : 0;
+        rebuildWireGuides(ex);
+      });
     });
 
     document.getElementById('chkBed').addEventListener('change', (e) => {

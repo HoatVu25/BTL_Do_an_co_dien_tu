@@ -495,10 +495,11 @@ module as608_clamp_bracket() {
             translate([0, iy*(as_post_dy/2), -1.0])
                 cylinder(r=1.7, h=6.0);
         }
-        // Khe chữ U mở sang PHẢI (+X, hướng thẳng về giắc J5!) để cắm/rút giắc 8-pin JST-ZH tự do
-        // Phần cầu trái dày 8 mm (X=-12..-4) + 2 vai trên/dưới tỳ chắc tuyệt đối vào lưng AS608!
-        translate([5.0, -1.5, 2.0])
-            cube([18.0, 15.0, 12.0], center=true);
+        // Khe chữ U mở rộng sang PHẢI (+X: X = -7.8..+14.0, Y = -7.5..+7.5)
+        // Tránh thoáng hoàn toàn giắc trắng 8-pin JST-ZH rộng 12.4 mm (±6.2 mm) trên lưng AS608 thật!
+        // Còn gân trái dày 4.2 mm (X=-12..-7.8) + 2 vai trên/dưới (Y=±7.5..±22) tỳ chặt lưng PCB AS608!
+        translate([3.1, 0.0, 2.0])
+            cube([21.8, 15.0, 12.0], center=true);
     }
 }
 
