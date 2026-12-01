@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trình Theo Dõi & Kiểm Tra File In 3D — Nhóm 13 (v9.1)</title>
+  <title>Trình Theo Dõi & Kiểm Tra File In 3D — Nhóm 13 (v10.1 • Bàn in 17×17)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -491,7 +491,7 @@
     <div class="loader-box">
       <div class="spinner"></div>
       <div style="font-size: 13px; font-weight: 600;" id="loaderText">Đang nạp mô hình 3D STL...</div>
-      <div style="font-size: 11px; color: var(--text-muted);">Hộp Điều Khiển Cửa Bảo Mật — Nhóm 13 (v8.0)</div>
+      <div style="font-size: 11px; color: var(--text-muted);">Hộp Điều Khiển Cửa Bảo Mật — Nhóm 13 (v10.1 • 166×166×77 mm)</div>
     </div>
   </div>
 
@@ -513,7 +513,7 @@
       <div class="brand-icon">3D</div>
       <div class="brand-text">
         <h1>Theo Dõi In 3D — Hộp Cửa Bảo Mật (Nhóm 13)</h1>
-        <p>148 × 216 × 75 mm • OpenSCAD v9.1 • Khắc sóng RFID • AS608 trái phím • Chuẩn ốc M2/M3</p>
+        <p>166 × 166 × 77 mm • v10.1 (Bàn in 17×17×17 cm) • 0 chồng chéo dây • Chuẩn dây Dupont 10cm • Ốc M2/M3</p>
       </div>
     </div>
 
@@ -557,14 +557,17 @@
 
       <div class="section" id="printLayoutBox" style="display:none;">
         <div class="section-head"><span>Bố trí trên bàn in</span></div>
-        <div class="btn-grid-3" id="printJobBtns">
-          <button class="btn sm active" data-job="all">Tất cả</button>
-          <button class="btn sm" data-job="base">Thân + 2 Nẹp</button>
-          <button class="btn sm" data-job="cover">Chỉ Nắp</button>
+        <div class="btn-grid" id="printJobBtns">
+          <button class="btn sm active" data-job="base">Lần 1: Thân</button>
+          <button class="btn sm" data-job="cover">Lần 2: Nắp</button>
+          <button class="btn sm" data-job="brackets">Lần 3: 2 Nẹp</button>
+          <button class="btn sm" data-job="all">Xem tất cả</button>
         </div>
         <div class="control-row">
           <label for="bedSizeSelect">Khổ bàn in máy 3D</label>
-          <select id="bedSizeSelect" style="width: 150px;">
+          <select id="bedSizeSelect" style="width: 155px;">
+            <option value="170" selected>170 × 170 (Mini 17cm)</option>
+            <option value="180">180 × 180 (A1 mini)</option>
             <option value="220">220 × 220 (Ender 3)</option>
             <option value="256">256 × 256 (Bambu A1)</option>
             <option value="300">300 × 300 (CR-10)</option>
@@ -819,26 +822,26 @@
     ];
 
     const CHECKLIST_ITEMS = [
-      { id: 'c1', text: 'Khắc chìm RFID Mẫu 1 (khung thẻ 42×26 + 4 sóng NFC) sâu 0.4 mm trên mặt trước — in úp không support' },
-      { id: 'c2', text: 'RFID RC522 xoay ngang (60×40mm): 8 chân SPI bên phải (+X) song song J3 + 4 trụ ốc M2 (M2×4~5mm)' },
-      { id: 'c3', text: 'AS608 trái bàn phím (-52,-52, nhô +17mm) + nẹp chặn lưng xoay dọc 2×M3 (khe cáp mở phải +X)' },
-      { id: 'c4', text: 'Toàn bộ 14 vị trí linh kiện nắp dùng ốc M2 (RFID/LCD/Loa/Phím) + 10 vị trí chịu lực dùng M3' },
-      { id: 'c5', text: '4 trụ ốc PCB chuẩn KiCad 86.4 × 72.7 mm (M3×6) + Khay Pin 3×18650 (0,-69) cách AS608 +19.9 mm' },
-      { id: 'c6', text: 'Loa Oval 2415 (+52,-52) lưới 14 lỗ & nẹp 2×M2; 4 rãnh oval M2 đáy phẳng + tán cho bàn phím 4×4' },
-      { id: 'c7', text: 'Lật úp nắp (Z=0) in không support, vừa bàn 220×220 mm (Lần 1: Thân+2 Nẹp, Lần 2: Nắp)' },
+      { id: 'c1', text: 'Kích thước 166×166×77 mm: lọt gọn bàn in 170×170×170 mm (dư 4 mm biên X/Y, gờ nắp hở 0.40 mm/cạnh)' },
+      { id: 'c2', text: 'Bố cục 2 hàng ánh xạ 1-1 giắc PCB -> 0 chồng chéo dây, mọi dây bus 10 cm thật đều dư +4..22 mm!' },
+      { id: 'c3', text: 'LCD 16×2 trên-trái (-18.5,+48) ngay trên J2, dư 11.5–16.5 mm uốn giắc Dupont I2C tới vách trái' },
+      { id: 'c4', text: 'RFID RC522 dọc trên-phải (+50.5,+34, 8 chân dưới sát J3) + khắc chìm thẻ & 4 sóng NFC 0.4 mm' },
+      { id: 'c5', text: 'Keypad (-33.5,-15.5) sát LCD (10.8 mm) & AS608 (+21,-28) thẳng dưới J5, cách pin +21.9 mm (Z)' },
+      { id: 'c6', text: 'PCB KiCad 91.3×77.7 khớp 0.00 mm (lỗ Ø4 mm -> lót 4 long đen M3) + hành lang dây hông 34.4 mm' },
+      { id: 'c7', text: 'Chuẩn ốc M2/M3 (10 M3 + 14 M2); chia 3 lần in trên bàn 17×17 (Thân • Nắp úp • 2 Nẹp), Support OFF' },
     ];
 
     const ANNOTATIONS = [
-      { label: 'RFID RC522 Xoay ngang (8 chân phải +X)', cad: [0, 66, 76], group: 'lid' },
-      { label: 'LCD 16×2 I2C (3.8cm tới J2)', cad: [0, 8, 76], group: 'lid' },
-      { label: 'AS608 Trái phím (Nhô +17mm)', cad: [-52, -52, 92], group: 'lid' },
-      { label: 'Nẹp dọc AS608 (2×M3, khe phải)', cad: [-52, -52, 44], group: 'bracket' },
-      { label: 'Keypad 4×4 (5.9cm tới J6)', cad: [0, -52, 76], group: 'lid' },
-      { label: 'Loa Oval 2415 (4.3cm tới J7)', cad: [52, -52, 76], group: 'lid' },
-      { label: 'PCB KiCad 91.3×77.7 (Nửa trên)', cad: [0, 14, 18], group: 'pcb' },
-      { label: 'Khay Pin 3×18650 (Cách AS608 +19.9mm)', cad: [0, -69, 23], group: 'pcb' },
-      { label: 'Lỗ khóa J8 (Hông trái Ø8.5)', cad: [-74, 39.5, 22], group: 'base' },
-      { label: 'Lỗ cáp nạp J1 (Hông phải Ø8.5)', cad: [74, -4, 20], group: 'base' },
+      { label: 'LCD 16×2 I2C (Trên-trái • thẳng J2)', cad: [-18.5, 48, 78], group: 'lid' },
+      { label: 'RFID RC522 Dọc (8 chân dưới sát J3)', cad: [50.5, 34, 78], group: 'lid' },
+      { label: 'Keypad 4×4 (Dưới LCD • vừa dây 10cm J6)', cad: [-33.5, -15.5, 78], group: 'lid' },
+      { label: 'AS608 (Nhô +17mm • thẳng dưới J5)', cad: [21.0, -28, 94], group: 'lid' },
+      { label: 'Nẹp dọc AS608 (2×M3 • khe mở trái)', cad: [21.0, -28, 46], group: 'bracket' },
+      { label: 'Loa Oval 2415 (Khe dây lên trên J7)', cad: [57.5, -28, 78], group: 'lid' },
+      { label: 'PCB KiCad 91.3×77.7 (Nửa trên)', cad: [0, 32.75, 18], group: 'pcb' },
+      { label: 'Khay Pin 3×18650 (Cách AS608 +21.9mm)', cad: [0, -44.8, 23], group: 'pcb' },
+      { label: 'Lỗ khóa J8 (Hông trái Ø8.5)', cad: [-83, 58.2, 22], group: 'base' },
+      { label: 'Lỗ cáp nạp J1 (Hông phải Ø8.5)', cad: [83, 11.05, 20], group: 'base' },
     ];
 
     // =========================================================================
@@ -846,8 +849,8 @@
     // =========================================================================
     const state = {
       mode: 'assembled', // assembled | explode | print | full
-      printJob: 'all',   // all | base | cover
-      bedSize: 220,
+      printJob: 'base',  // base | cover | brackets | all
+      bedSize: 170,
       explode: 0,
       showComponents: true,
       showWires: true,
@@ -1077,8 +1080,8 @@
         return m;
       };
 
-      // --- 1. PCB-mounted group (v8.0: Smart_key.kicad_pcb 91.3 x 77.7 mm at Y = +14.0 -> 0 wire crossings!) ---
-      const py = 14.0;
+      // --- 1. PCB-mounted group (v10.0: Smart_key.kicad_pcb 91.3 x 77.7 mm at Y = +32.75 -> 0 wire crossings!) ---
+      const py = 32.75;
       const pz = 8.0; // top of 5mm standoffs (wall=3 + standoff=5)
       // Main green PCB 91.3 x 77.7 x 1.6
       pcbCompGroup.add(mkBox(91.3, 77.7, 1.6, 0x166534, [0, py, pz + 0.8]));
@@ -1110,8 +1113,8 @@
       pcbCompGroup.add(mkBox(10.5, 2.6, 8.5, 0x0f172a, [-27.0, py + 34.75, pz + 6.0])); // J2 LCD
       pcbCompGroup.add(mkBox(2.6, 10.5, 8.5, 0x0f172a, [34.65, py - 21.7, pz + 6.0]));  // J1 UART0
 
-      // --- 2. Khay Pin 3x18650 (75 x 60 x 20 mm) ĐÁY DƯỚI CHÍNH GIỮA at (0, -69, Z=3..23) ---
-      const bx = 0.0, by = -69.0, bz = 3.0;
+      // --- 2. Khay Pin 3x18650 (75 x 60 x 20 mm) ĐÁY DƯỚI CHÍNH GIỮA at (0, -44.8, Z=3..23) ---
+      const bx = 0.0, by = -44.8, bz = 3.0;
       pcbCompGroup.add(mkBox(75.0, 60.0, 3.0, 0x18181b, [bx, by, bz + 1.5])); // Holder base
       pcbCompGroup.add(mkBox(75.0, 2.2, 19.0, 0x18181b, [bx, by + 28.9, bz + 10.5]));
       pcbCompGroup.add(mkBox(75.0, 2.2, 19.0, 0x18181b, [bx, by - 28.9, bz + 10.5]));
@@ -1123,17 +1126,15 @@
         pcbCompGroup.add(mkCyl(3.5, 67.5, 0xd4d4d8, [bx, by + cy, bz + 12.0], [0, 0, Math.PI / 2]));
       }
 
-      // --- 3. Lid-mounted group (v7.0: base_d = 72.0 mm) ---
-      const bd = 72.0;
+      // --- 3. Lid-mounted group (v10.0: base_d = 74.0 mm, 2-row 0-crossing layout!) ---
+      const bd = 74.0;
 
-      // 3A. AS608 FORWARD-PROTRUDING Optical Fingerprint Sensor at (-52, -52, bd) [Left of Keypad!]
-      // Barrel goes along -Z (Z = bd-25.1 .. bd+3), sloped prism nose protrudes +17mm OUT FRONT (Z = bd+3 .. bd+20)!
-      const ax = -52.0, ay = -52.0;
+      // 3A. AS608 FORWARD-PROTRUDING Optical Fingerprint Sensor at (+21.0, -28.0, bd) [Directly below J5!]
+      const ax = 21.0, ay = -28.0;
       // Main rectangular barrel inside sleeve (20.3 x 21.0 x 28.1 mm)
       lidCompGroup.add(mkBox(20.3, 21.0, 28.1, 0x1f2937, [ax, ay, bd - 11.05]));
       // Protruding optical prism nose outside cover (sloped wedge extruded across X = 20.3 mm)
       const prismShape = new THREE.Shape();
-      // In local (Y, Z) profile -> map to shape (x=Y, y=Z): base at Z=3 (Y=-10.5..+10.5), chin at Z=20 (Y=-10.5..-4.5), upper slope to (Y=+10.5, Z=8.5)
       prismShape.moveTo(-10.5, 3.0);
       prismShape.lineTo(10.5, 3.0);
       prismShape.lineTo(10.5, 8.5);
@@ -1156,57 +1157,56 @@
       prismMesh.position.set(ax, ay, bd);
       prismMesh.castShadow = true; prismMesh.receiveShadow = true;
       lidCompGroup.add(prismMesh);
-      // Glowing cyan angled optical scanning glass window flush on the -37.5° sloped face (facing +Z & +Y!)
-      // Slope from (Y=-4.5, Z=20.0) down to (Y=+10.5, Z=8.5): dZ/dY = -11.5/15.0 => rotX = -0.654 rad!
+      // Glowing cyan angled optical scanning glass window flush on the -37.5° sloped face
       lidCompGroup.add(mkBox(15.6, 16.5, 1.0, 0x06b6d4, [ax, ay + 3.0, bd + 14.3], 0.95, [-0.654, 0, 0]));
       // Rear green PCB & 8-pin JST-ZH connector behind sleeve (Z = bd - 25.1)
       lidCompGroup.add(mkBox(19.5, 19.5, 1.6, 0x15803d, [ax, ay, bd - 24.3]));
       lidCompGroup.add(mkBox(13.5, 5.0, 5.5, 0xf8fafc, [ax, ay - 2.0, bd - 27.8]));
 
-      // 3B. RFID RC522 HORIZONTAL (HW-126: 60 x 40 x 1.6 mm) at (0, +66, bd - 2.6)
-      // Rotated +90° CCW so 8-pin vertical male header is on RIGHT (+X = +27.0) running along Y -> PARALLEL to PCB J3!
-      const rx = 0.0, ry = 66.0, rz = bd - 2.6;
-      lidCompGroup.add(mkBox(60.0, 40.0, 1.6, 0x1d4ed8, [rx, ry, rz]));
-      lidCompGroup.add(mkBox(32.0, 30.0, 0.3, 0xfbbf24, [rx - 6.0, ry, rz + 0.9])); // Antenna coil on left (-X)
-      lidCompGroup.add(mkBox(2.8, 20.5, 3.0, 0x0f172a, [rx + 27.0, ry, rz - 2.3])); // Plastic header base along Y
+      // 3B. RFID RC522 VERTICAL (HW-126: 40 x 60 x 1.6 mm) at (+50.5, +34.0, bd - 2.6)
+      // Antenna coil at TOP (+Y), 8-pin vertical male header at BOTTOM (-Y = ry - 27.0) right next to PCB J3!
+      const rx = 50.5, ry = 34.0, rz = bd - 2.6;
+      lidCompGroup.add(mkBox(40.0, 60.0, 1.6, 0x1d4ed8, [rx, ry, rz]));
+      lidCompGroup.add(mkBox(30.0, 32.0, 0.3, 0xfbbf24, [rx, ry + 6.0, rz + 0.9])); // Antenna coil at top (+Y)
+      lidCompGroup.add(mkBox(20.5, 2.8, 3.0, 0x0f172a, [rx, ry - 27.0, rz - 2.3])); // Plastic header base along X
       for (let p = 0; p < 8; p++) {
-        const pyPin = ry + (p - 3.5) * 2.54;
-        lidCompGroup.add(mkBox(0.65, 0.65, 9.0, 0xfacc15, [rx + 27.0, pyPin, rz - 5.3])); // 8 gold pins along Y
+        const pxPin = rx + (p - 3.5) * 2.54;
+        lidCompGroup.add(mkBox(0.65, 0.65, 9.0, 0xfacc15, [pxPin, ry - 27.0, rz - 5.3])); // 8 gold pins along X
       }
-      for (const hy of [-13.85, 13.85]) lidCompGroup.add(mkCyl(1.9, 1.8, 0xfbbf24, [rx - 23.1, ry + hy, rz]));
-      for (const hy of [-17.90, 17.90]) lidCompGroup.add(mkCyl(1.7, 1.8, 0xfbbf24, [rx + 14.8, ry + hy, rz]));
+      for (const hx of [-13.85, 13.85]) lidCompGroup.add(mkCyl(1.9, 1.8, 0xfbbf24, [rx + hx, ry + 23.1, rz]));
+      for (const hx of [-17.90, 17.90]) lidCompGroup.add(mkCyl(1.7, 1.8, 0xfbbf24, [rx + hx, ry - 14.8, rz]));
 
-      // 3C. LCD 16x2 I2C (TC1602A: 80 x 36 mm, bezel 71.3 x 26.8 x 8.9) at (0, +8)
-      const ly = 8.0;
-      lidCompGroup.add(mkBox(80.0, 36.0, 1.6, 0x166534, [0, ly, bd - 6.8]));
-      lidCompGroup.add(mkBox(71.3, 26.8, 8.9, 0x334155, [0, ly, bd - 1.55]));
-      lidCompGroup.add(mkBox(64.5, 16.0, 0.5, 0x0284c7, [0, ly, bd + 2.95]));
-      lidCompGroup.add(mkBox(42.0, 19.0, 11.0, 0x0f172a, [-10, ly, bd - 13.1]));
+      // 3C. LCD 16x2 I2C (TC1602A: 80 x 36 mm, bezel 71.3 x 26.8 x 8.9) at (-18.5, +48.0)
+      const lx = -18.5, ly = 48.0;
+      lidCompGroup.add(mkBox(80.0, 36.0, 1.6, 0x166534, [lx, ly, bd - 6.8]));
+      lidCompGroup.add(mkBox(71.3, 26.8, 8.9, 0x334155, [lx, ly, bd - 1.55]));
+      lidCompGroup.add(mkBox(64.5, 16.0, 0.5, 0x0284c7, [lx, ly, bd + 2.95]));
+      lidCompGroup.add(mkBox(42.0, 19.0, 11.0, 0x0f172a, [lx - 10, ly, bd - 13.1]));
       for (let p = 0; p < 4; p++) {
         const pyPin = ly + (p - 1.5) * 2.54;
-        lidCompGroup.add(mkBox(8.0, 0.65, 0.65, 0xfacc15, [-35.0, pyPin, bd - 13.1])); // 4 I2C side pins along Y
+        lidCompGroup.add(mkBox(8.0, 0.65, 0.65, 0xfacc15, [lx - 35.0, pyPin, bd - 13.1])); // 4 I2C side pins along Y
       }
 
-      // 3D. Keypad 4x4 (65 x 64 x 6 mm + green PCB tail 8.5 mm + 8-pin header) at (0, -52)
-      const ky0 = -52.0;
-      lidCompGroup.add(mkBox(65.0, 64.0, 6.0, 0x1e293b, [0, ky0, bd - 3.0]));
+      // 3D. Keypad 4x4 (65 x 64 x 6 mm + green PCB tail 8.5 mm + 8-pin header) at (-33.5, -15.5)
+      const kx0 = -33.5, ky0 = -15.5;
+      lidCompGroup.add(mkBox(65.0, 64.0, 6.0, 0x1e293b, [kx0, ky0, bd - 3.0]));
       for (let r = 0; r < 4; r++) {
         for (let c = 0; c < 4; c++) {
-          const kx = -19.5 + c * 13.0;
+          const kx = kx0 - 19.5 + c * 13.0;
           const ky = ky0 + 19.5 - r * 13.0;
           const isFunc = c === 3 || (r === 3 && (c === 0 || c === 2));
           lidCompGroup.add(mkBox(9.8, 9.8, 4.2, isFunc ? 0x0284c7 : 0x475569, [kx, ky, bd + 2.1]));
         }
       }
-      lidCompGroup.add(mkBox(55.0, 8.5, 1.6, 0x15803d, [0, ky0 - 36.25, bd - 5.0]));
-      lidCompGroup.add(mkBox(20.5, 2.8, 3.0, 0x0f172a, [0, ky0 - 36.25, bd - 7.3])); // 8-pin header along X
+      lidCompGroup.add(mkBox(55.0, 8.5, 1.6, 0x15803d, [kx0, ky0 - 36.25, bd - 5.0]));
+      lidCompGroup.add(mkBox(20.5, 2.8, 3.0, 0x0f172a, [kx0, ky0 - 36.25, bd - 7.3])); // 8-pin header along X
       for (let p = 0; p < 8; p++) {
-        const pxPin = (p - 3.5) * 2.54;
+        const pxPin = kx0 + (p - 3.5) * 2.54;
         lidCompGroup.add(mkBox(0.65, 0.65, 8.5, 0xfacc15, [pxPin, ky0 - 36.25, bd - 10.0]));
       }
 
-      // 3E. Loa Oval 2415 8Ω 1W (15 x 24 x 4.5 mm) at (+52.0, -52, bd - 2.25)
-      const sx = 52.0, sy = -52.0;
+      // 3E. Loa Oval 2415 8Ω 1W (15 x 24 x 4.5 mm) at (+57.5, -28.0, bd - 2.25)
+      const sx = 57.5, sy = -28.0;
       lidCompGroup.add(mkBox(15.0, 10.0, 4.5, 0x111827, [sx, sy, bd - 2.25]));
       lidCompGroup.add(mkCyl(7.5, 4.5, 0x111827, [sx, sy + 4.5, bd - 2.25]));
       lidCompGroup.add(mkCyl(7.5, 4.5, 0x111827, [sx, sy - 4.5, bd - 2.25]));
@@ -1216,77 +1216,75 @@
 
     // =========================================================================
     // REALISTIC MULTI-STRAND 3D WIRE HARNESS SIMULATOR (31 wires + aligned Dupont/JST)
-    // Supports realistic folded slack routing: 'min' | '10cm' | '15cm' (0 collisions!)
+    // v10.0: 0 wire crossings! All 7 bundles fit 10 cm standard Dupont/JST cables cleanly.
     // =========================================================================
     const WIRE_SPECS = [
       {
-        id: 'j2_lcd', name: 'J2 → LCD 16×2 I2C', count: 4, type: 'ribbon',
+        id: 'j2_lcd', name: 'J2 → LCD 16×2 I2C (Trên-trái)', count: 4, type: 'ribbon',
         swatch: 'linear-gradient(180deg,#111,#ef4444,#facc15,#f97316)',
         pins: 'GND, 5V, SDA(IO8), SCL(IO9)',
         colors: [0x1e293b, 0xef4444, 0xfacc15, 0xf97316],
         spreadAxis: 'x', spreadAxisB: 'y', pitch: 2.35, r: 0.45,
         hasPlugA: true, hasPlugB: true, plugSpanA: 10.5, plugSpanB: 10.5,
-        focus: [-45, 32, 42],
+        focus: [-50, 56, 44],
         getPts: (ex, zPcb, zLid, zMid, lenMode) => {
           if (lenMode === '15cm') return [
-            [-27.0, 48.75, zPcb + 2.5],
-            [-27.0, 48.75, zPcb + 15.0],
-            [-42.0, 77.0,  zMid - 12.0],
-            [-61.0, 58.0,  zMid - 4.0],
-            [-61.0, 12.0,  zMid + 10.0],
-            [-52.0,  8.0,  zLid - 13.1],
-            [-39.0,  8.0,  zLid - 13.1],
+            [-27.0, 67.50, zPcb + 2.5],
+            [-27.0, 67.50, zPcb + 15.5],
+            [-54.0, 73.0,  zMid - 10.0],
+            [-71.0, 30.0,  zMid - 2.0],
+            [-68.0, 48.0,  zLid - 13.1],
+            [-57.5, 48.0,  zLid - 13.1],
           ];
           if (lenMode === '10cm') return [
-            [-27.0, 48.75, zPcb + 2.5],
-            [-27.0, 48.75, zPcb + 14.5],
-            [-45.0, 52.0,  zMid - 2.0],
-            [-56.0, 29.0,  zMid + 6.0],
-            [-52.0,  8.0,  zLid - 13.1],
-            [-39.0,  8.0,  zLid - 13.1],
+            [-27.0, 67.50, zPcb + 2.5],
+            [-27.0, 67.50, zPcb + 15.0],
+            [-46.0, 70.0,  zMid - 1.0],
+            [-67.5, 58.0,  zMid + 8.0],
+            [-67.5, 48.0,  zLid - 13.1],
+            [-57.5, 48.0,  zLid - 13.1],
           ];
           return [
-            [-27.0, 48.75, zPcb + 2.5],
-            [-27.0, 48.75, zPcb + 12.5],
-            [-48.0, 32.0,  zMid + 2.0],
-            [-49.0,  8.0,  zLid - 13.1],
-            [-39.0,  8.0,  zLid - 13.1],
+            [-27.0, 67.50, zPcb + 2.5],
+            [-27.0, 67.50, zPcb + 13.0],
+            [-48.0, 62.0,  zMid + 4.0],
+            [-66.0, 48.0,  zLid - 13.1],
+            [-57.5, 48.0,  zLid - 13.1],
           ];
         },
       },
       {
-        id: 'j3_rfid', name: 'J3 → RFID RC522 (SPI ngang)', count: 7, type: 'ribbon',
+        id: 'j3_rfid', name: 'J3 → RFID RC522 (Dọc trên-phải)', count: 7, type: 'ribbon',
         swatch: 'linear-gradient(180deg,#ef4444,#f97316,#111,#22c55e,#3b82f6,#a855f7,#facc15)',
         pins: '3V3, RST(14), GND, MISO(13), MOSI(11), SCK(12), CS(10)',
         colors: [0xef4444, 0xf97316, 0x1e293b, 0x22c55e, 0x3b82f6, 0xa855f7, 0xfacc15],
-        // BOTH PCB J3 (+34.85, +14.3) and Horizontal RC522 right edge (+27.0, +66.0) run along Y -> ZERO twist!
-        spreadAxis: 'y', spreadAxisB: 'y', pitch: 2.54, r: 0.44,
+        spreadAxis: 'y', spreadAxisB: 'x', pitch: 2.54, r: 0.44,
         hasPlugA: true, hasPlugB: true, plugSpanA: 20.5, plugSpanB: 20.5,
-        focus: [42, 46, 44],
+        focus: [52, 22, 44],
         getPts: (ex, zPcb, zLid, zMid, lenMode) => {
           if (lenMode === '15cm') return [
-            [34.85, 14.3, zPcb + 2.5],
-            [34.85, 14.3, zPcb + 15.0],
-            [55.0,  22.0, zMid - 13.0],
-            [59.0,  66.0, zMid - 9.0],
-            [54.0,  82.0, zMid + 8.0],
-            [27.0,  66.0, zLid - 22.0],
-            [27.0,  66.0, zLid - 11.5],
+            [34.85, 33.05, zPcb + 2.5],
+            [34.85, 33.05, zPcb + 15.0],
+            [64.0,  44.0,  zMid - 12.0],
+            [72.0,  22.0,  zMid - 4.0],
+            [68.0,   4.0,  zMid + 10.0],
+            [50.5,   7.0,  zLid - 21.0],
+            [50.5,   7.0,  zLid - 11.5],
           ];
           if (lenMode === '10cm') return [
-            [34.85, 14.3, zPcb + 2.5],
-            [34.85, 14.3, zPcb + 14.5],
-            [51.0,  26.0, zMid - 3.0],
-            [49.0,  56.0, zMid + 7.0],
-            [27.0,  66.0, zLid - 21.0],
-            [27.0,  66.0, zLid - 11.5],
+            [34.85, 33.05, zPcb + 2.5],
+            [34.85, 33.05, zPcb + 15.0],
+            [59.0,  36.0,  zMid - 3.0],
+            [65.0,  14.0,  zMid + 6.0],
+            [50.5,   7.0,  zLid - 21.0],
+            [50.5,   7.0,  zLid - 11.5],
           ];
           return [
-            [34.85, 14.3, zPcb + 2.5],
-            [34.85, 14.3, zPcb + 14.0],
-            [38.0,  40.0, zMid + 3.0],
-            [27.0,  66.0, zLid - 21.0],
-            [27.0,  66.0, zLid - 11.5],
+            [34.85, 33.05, zPcb + 2.5],
+            [34.85, 33.05, zPcb + 14.0],
+            [47.0,  20.0,  zMid + 2.0],
+            [50.5,   7.0,  zLid - 21.0],
+            [50.5,   7.0,  zLid - 11.5],
           ];
         },
       },
@@ -1296,136 +1294,136 @@
         pins: '12V+(11.1–12.6V), GND (22AWG)',
         colors: [0xdc2626, 0x18181b],
         spreadAxis: 'y', spreadAxisB: 'y', pitch: 2.0, r: 0.72, hasPlugA: true, hasPlugB: false,
-        focus: [-52, -55, 18],
+        focus: [-54, -30, 18],
         getPts: (ex, zPcb, zLid, zMid, lenMode) => {
           const zB = 13.0 + ex * 60;
           if (lenMode === '15cm') return [
-            [-35.95, -20.85, zPcb + 1.0],
-            [-35.95, -28.0,  zPcb + 8.5],
-            [-58.0,  -22.0,  zB + 12.0],
-            [-63.0,  -56.0,  zB + 6.0],
-            [-60.0,  -95.0,  zB + 4.0],
-            [-48.0,  -88.0,  zB + 2.0],
-            [-38.0,  -69.0,  zB + 1.0],
+            [-35.95, -2.10, zPcb + 1.0],
+            [-35.95, -9.0,  zPcb + 9.0],
+            [-62.0, -14.0,  zB + 12.0],
+            [-71.0, -42.0,  zB + 7.0],
+            [-66.0, -68.0,  zB + 4.0],
+            [-52.0, -62.0,  zB + 2.0],
+            [-38.0, -44.8,  zB + 1.0],
           ];
           if (lenMode === '10cm') return [
-            [-35.95, -20.85, zPcb + 1.0],
-            [-35.95, -27.0,  zPcb + 8.5],
-            [-58.0,  -38.0,  zB + 8.0],
-            [-62.0,  -66.0,  zB + 4.0],
-            [-52.0,  -82.0,  zB + 2.0],
-            [-38.0,  -69.0,  zB + 1.0],
+            [-35.95, -2.10, zPcb + 1.0],
+            [-35.95, -8.5,  zPcb + 8.5],
+            [-60.0, -18.0,  zB + 8.0],
+            [-65.0, -44.8,  zB + 4.0],
+            [-54.0, -56.0,  zB + 2.0],
+            [-38.0, -44.8,  zB + 1.0],
           ];
           return [
-            [-35.95, -20.85, zPcb + 1.0],
-            [-35.95, -26.0,  zPcb + 7.5],
-            [-54.0,  -46.0,  zB + 3.0],
-            [-50.0,  -69.0,  zB + 2.0],
-            [-38.0,  -69.0,  zB + 1.0],
+            [-35.95, -2.10, zPcb + 1.0],
+            [-35.95, -8.0,  zPcb + 7.0],
+            [-56.0, -24.0,  zB + 4.0],
+            [-52.0, -44.8,  zB + 2.0],
+            [-38.0, -44.8,  zB + 1.0],
           ];
         },
       },
       {
-        id: 'j5_as608', name: 'J5 → Vân tay AS608 (trái phím)', count: 6, type: 'ribbon',
+        id: 'j5_as608', name: 'J5 → Vân tay AS608 (Thẳng dưới J5)', count: 6, type: 'ribbon',
         swatch: 'linear-gradient(180deg,#ef4444,#facc15,#22c55e,#111,#3b82f6,#f8fafc)',
-        pins: '3V3, TX(IO17), RX(IO18), GND (JST-ZH qua khe phải)',
+        pins: '3V3, TX(IO17), RX(IO18), GND (JST-ZH qua khe trái)',
         colors: [0xef4444, 0xfacc15, 0x22c55e, 0x1e293b, 0x3b82f6, 0xe2e8f0],
         spreadAxis: 'x', spreadAxisB: 'x', pitch: 1.5, r: 0.36,
         hasPlugA: true, hasPlugB: true, plugColorB: 0xf8fafc, plugSpanA: 12.0, plugSpanB: 12.0,
-        focus: [-18, -42, 44],
+        focus: [16, -18, 42],
         getPts: (ex, zPcb, zLid, zMid, lenMode) => {
           if (lenMode === '15cm') return [
-            [ 13.4, -20.05, zPcb + 1.5],
-            [ 13.4, -20.05, zPcb + 15.0],
-            [ 22.0, -38.0,  zMid + 6.0],
-            [  4.0, -56.0,  zMid + 8.0],
-            [-26.0, -32.0,  zLid - 27.0],
-            [-42.0, -54.0,  zLid - 29.0],
-            [-52.0, -54.0,  zLid - 28.5],
+            [13.4,  -1.30, zPcb + 1.5],
+            [13.4,  -1.30, zPcb + 14.0],
+            [28.0,  -9.0,  zMid - 14.0],
+            [32.0, -54.0,  zMid - 14.0],
+            [ 2.0, -54.0,  zMid - 10.0],
+            [ 9.0, -30.0,  zLid - 30.5],
+            [21.0, -30.0,  zLid - 28.5],
           ];
           if (lenMode === '10cm') return [
-            [ 13.4, -20.05, zPcb + 1.5],
-            [ 13.4, -20.05, zPcb + 14.0],
-            [  3.0, -33.0,  zMid + 6.0],
-            [-33.0, -54.0,  zLid - 29.0],
-            [-52.0, -54.0,  zLid - 28.5],
+            [13.4,  -1.30, zPcb + 1.5],
+            [13.4,  -1.30, zPcb + 14.0],
+            [ 4.0, -10.0,  zMid - 12.0],
+            [ 2.0, -33.0,  zMid - 8.0],
+            [11.0, -30.0,  zLid - 30.5],
+            [21.0, -30.0,  zLid - 28.5],
           ];
           return [
-            [ 13.4, -20.05, zPcb + 1.5],
-            [ 13.4, -20.05, zPcb + 13.0],
-            [  2.0, -34.0,  zMid + 4.0],
-            [-34.0, -54.0,  zLid - 31.0],
-            [-52.0, -54.0,  zLid - 28.5],
+            [13.4,  -1.30, zPcb + 1.5],
+            [13.4,  -1.30, zPcb + 12.5],
+            [13.0, -15.0,  zMid - 6.0],
+            [13.0, -30.0,  zLid - 30.5],
+            [21.0, -30.0,  zLid - 28.5],
           ];
         },
       },
       {
-        id: 'j6_kp', name: 'J6 → Bàn phím 4×4 (Matrix)', count: 8, type: 'ribbon',
+        id: 'j6_kp', name: 'J6 → Bàn phím 4×4 (Thẳng dưới J6)', count: 8, type: 'ribbon',
         swatch: 'linear-gradient(180deg,#78350f,#ef4444,#f97316,#facc15,#22c55e,#3b82f6,#a855f7,#94a3b8)',
-        pins: 'R1-R4(IO38-41), C1-C4(IO42,47,48,16)',
+        pins: 'R1-R4(IO42,47,48,16), C1-C4(IO38-41)',
         colors: [0x92400e, 0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x3b82f6, 0xa855f7, 0xcbd5e1],
         spreadAxis: 'x', spreadAxisB: 'x', pitch: 2.45, r: 0.42,
         hasPlugA: true, hasPlugB: true, plugSpanA: 20.5, plugSpanB: 20.5,
-        focus: [4, -60, 36],
+        focus: [-26, -30, 40],
         getPts: (ex, zPcb, zLid, zMid, lenMode) => {
           if (lenMode === '15cm') return [
-            [-15.5, -21.05, zPcb + 2.5],
-            [-15.5, -21.05, zPcb + 14.0],
-            [-14.0, -40.0,  zMid - 14.0],
-            [ 22.0, -48.0,  zMid - 15.0],
-            [ 26.0, -82.0,  zMid - 14.0],
-            [  4.0, -93.0,  zMid - 10.0],
-            [  0.0, -88.25, zLid - 23.0],
-            [  0.0, -88.25, zLid - 12.5],
+            [-15.5,  -2.30, zPcb + 2.5],
+            [-15.5,  -2.30, zPcb + 15.0],
+            [-14.0, -24.0,  zMid - 14.0],
+            [-48.0, -34.0,  zMid - 14.0],
+            [-56.0, -64.0,  zMid - 6.0],
+            [-33.5, -51.75, zLid - 22.0],
+            [-33.5, -51.75, zLid - 12.5],
           ];
           if (lenMode === '10cm') return [
-            [-15.5, -21.05, zPcb + 2.5],
-            [-15.5, -21.05, zPcb + 14.0],
-            [-10.0, -54.0,  zMid - 11.0],
-            [  2.0, -86.0,  zMid - 7.0],
-            [  0.0, -88.25, zLid - 22.0],
-            [  0.0, -88.25, zLid - 12.5],
+            [-15.5,  -2.30, zPcb + 2.5],
+            [-15.5,  -2.30, zPcb + 14.5],
+            [-24.0, -24.0,  zMid - 9.0],
+            [-36.0, -49.0,  zMid - 4.0],
+            [-33.5, -51.75, zLid - 22.0],
+            [-33.5, -51.75, zLid - 12.5],
           ];
           return [
-            [-15.5, -21.05, zPcb + 2.5],
-            [-15.5, -21.05, zPcb + 13.0],
-            [-10.0, -56.0,  zMid - 5.0],
-            [  0.0, -88.25, zLid - 22.0],
-            [  0.0, -88.25, zLid - 12.5],
+            [-15.5,  -2.30, zPcb + 2.5],
+            [-15.5,  -2.30, zPcb + 13.5],
+            [-25.0, -28.0,  zMid - 4.0],
+            [-33.5, -51.75, zLid - 22.0],
+            [-33.5, -51.75, zLid - 12.5],
           ];
         },
       },
       {
-        id: 'j7_spk', name: 'J7 → Loa Oval 2415 (DFPlayer)', count: 2, type: 'twisted',
+        id: 'j7_spk', name: 'J7 → Loa Oval 2415 (Khe trên +Y)', count: 2, type: 'twisted',
         swatch: 'linear-gradient(180deg,#ef4444,#18181b)',
         pins: 'SPK1, SPK2 (2P1.25 xoắn đôi)',
         colors: [0xef4444, 0x18181b],
         spreadAxis: 'x', spreadAxisB: 'x', pitch: 1.0, r: 0.44, hasPlugA: true, hasPlugB: false,
-        focus: [52, -48, 38],
+        focus: [52, -14, 44],
         getPts: (ex, zPcb, zLid, zMid, lenMode) => {
           if (lenMode === '15cm') return [
-            [33.8, -19.62, zPcb + 1.5],
-            [33.8, -19.62, zPcb + 14.0],
-            [58.0, -18.0,  zMid - 12.0],
-            [62.0, -52.0,  zMid - 16.0],
-            [60.0, -88.0,  zMid - 4.0],
-            [54.0, -76.0,  zLid - 16.0],
-            [52.0, -63.5,  zLid - 3.5],
+            [33.8,  -0.87, zPcb + 1.5],
+            [33.8,  -0.87, zPcb + 14.0],
+            [62.0,  -6.0,  zMid - 14.0],
+            [70.0, -42.0,  zMid - 10.0],
+            [66.0, -14.0,  zMid + 8.0],
+            [57.5, -14.5,  zLid - 12.0],
+            [57.5, -16.5,  zLid - 3.5],
           ];
           if (lenMode === '10cm') return [
-            [33.8, -19.62, zPcb + 1.5],
-            [33.8, -19.62, zPcb + 13.0],
-            [58.0, -34.0,  zMid - 8.0],
-            [61.0, -68.0,  zMid + 4.0],
-            [52.0, -65.0,  zLid - 11.0],
-            [52.0, -63.5,  zLid - 3.5],
+            [33.8,  -0.87, zPcb + 1.5],
+            [33.8,  -0.87, zPcb + 13.5],
+            [58.0,  -5.0,  zMid - 8.0],
+            [66.0, -16.0,  zMid + 6.0],
+            [57.5, -14.5,  zLid - 12.0],
+            [57.5, -16.5,  zLid - 3.5],
           ];
           return [
-            [33.8, -19.62, zPcb + 1.5],
-            [33.8, -19.62, zPcb + 11.0],
-            [55.0, -38.0,  zMid],
-            [52.0, -65.0,  zLid - 12.0],
-            [52.0, -63.5,  zLid - 3.5],
+            [33.8,  -0.87, zPcb + 1.5],
+            [33.8,  -0.87, zPcb + 11.5],
+            [48.0,  -9.0,  zMid + 4.0],
+            [57.5, -14.5,  zLid - 12.0],
+            [57.5, -16.5,  zLid - 3.5],
           ];
         },
       },
@@ -1435,13 +1433,13 @@
         pins: '12V+, Drain Q1 (GPIO6) → Hông trái Ø8.5',
         colors: [0x22c55e, 0x18181b],
         spreadAxis: 'y', spreadAxisB: 'y', pitch: 1.8, r: 0.65, hasPlugA: true, hasPlugB: false,
-        focus: [-58, 39.5, 22],
+        focus: [-62, 58.2, 22],
         getPts: (ex, zPcb, zLid, zMid, lenMode) => [
-          [-40.25, 39.45, zPcb + 1.0],
-          [-44.0,  39.45, zPcb + 9.0],
-          [-58.0,  39.45, 22.0 + ex * 20],
-          [-74.0,  39.45, 22.0],
-          [-92.0,  39.45, 22.0],
+          [-40.25, 58.20, zPcb + 1.0],
+          [-46.0,  58.20, zPcb + 9.0],
+          [-64.0,  58.20, 22.0 + ex * 20],
+          [-83.0,  58.20, 22.0],
+          [-100.0, 58.20, 22.0],
         ],
       },
     ];
@@ -1467,7 +1465,7 @@
       if (lenWrap) lenWrap.style.display = 'flex';
 
       const zPcb = 16.0 + ex * 60;
-      const zLid = 72.0 + ex * 92;
+      const zLid = 74.0 + ex * 92;
       const zMid = (zPcb + zLid) / 2;
 
       for (const spec of WIRE_SPECS) {
@@ -1479,7 +1477,7 @@
         const basePts = spec.getPts(ex, zPcb, zLid, zMid, state.wireLenMode).map(p => new THREE.Vector3(...p));
         const baseCurve = new THREE.CatmullRomCurve3(basePts);
         // Report realistic assembled-state length (at ex=0) so user sees true simulated cable length!
-        const asmPts = spec.getPts(0, 16.0, 72.0, 44.0, state.wireLenMode).map(p => new THREE.Vector3(...p));
+        const asmPts = spec.getPts(0, 16.0, 74.0, 45.0, state.wireLenMode).map(p => new THREE.Vector3(...p));
         wireLengthCache[spec.id] = new THREE.CatmullRomCurve3(asmPts).getLength();
 
         const n = spec.colors.length;
@@ -1751,40 +1749,41 @@
 
         const showBaseJob = state.printJob === 'all' || state.printJob === 'base';
         const showCoverJob = state.printJob === 'all' || state.printJob === 'cover';
+        const showBracketsJob = state.printJob === 'all' || state.printJob === 'brackets';
 
         if (pBase) {
           pBase.mesh.visible = showBaseJob && pBase.visible;
           pBase.mesh.rotation.set(0, 0, 0);
-          pBase.mesh.position.set(state.printJob === 'all' ? -79 : -15, 0, 0);
+          pBase.mesh.position.set(state.printJob === 'all' ? -88 : 0, 0, 0);
         }
         if (pCover) {
           pCover.mesh.visible = showCoverJob && pCover.visible;
           // Flip cover face-down on build plate (local Z=3 -> world Z=0)
           pCover.mesh.rotation.set(0, Math.PI, 0);
-          pCover.mesh.position.set(state.printJob === 'all' ? 79 : 0, 0, 3.0);
+          pCover.mesh.position.set(state.printJob === 'all' ? 88 : 0, 0, 3.0);
         }
         if (pBracket) {
-          pBracket.mesh.visible = showBaseJob && pBracket.visible;
+          pBracket.mesh.visible = showBracketsJob && pBracket.visible;
           if (state.printJob === 'all') {
             pBracket.mesh.rotation.set(0, 0, Math.PI / 2);
-            pBracket.mesh.position.set(-32, -124, 0);
+            pBracket.mesh.position.set(-32, -104, 0);
           } else {
-            pBracket.mesh.rotation.set(0, 0, 0);
-            pBracket.mesh.position.set(76, 30, 0);
+            pBracket.mesh.rotation.set(0, 0, Math.PI / 2);
+            pBracket.mesh.position.set(0, 14, 0);
           }
         }
         if (pSpkBracket) {
-          pSpkBracket.mesh.visible = showBaseJob && pSpkBracket.visible;
+          pSpkBracket.mesh.visible = showBracketsJob && pSpkBracket.visible;
           if (state.printJob === 'all') {
             pSpkBracket.mesh.rotation.set(0, 0, 0);
-            pSpkBracket.mesh.position.set(28, -124, 0);
+            pSpkBracket.mesh.position.set(28, -104, 0);
           } else {
-            pSpkBracket.mesh.rotation.set(0, 0, Math.PI / 2);
-            pSpkBracket.mesh.position.set(76, -28, 0);
+            pSpkBracket.mesh.rotation.set(0, 0, 0);
+            pSpkBracket.mesh.position.set(0, -16, 0);
           }
         }
       } else {
-        // Assembled or Exploded (v7.0: base_d = 72.0 mm, AS608 forward-protruding!)
+        // Assembled or Exploded (v10.0: base_d = 74.0 mm, AS608 forward-protruding!)
         pcbCompGroup.visible = state.showComponents;
         lidCompGroup.visible = state.showComponents;
 
@@ -1798,15 +1797,15 @@
         if (pBracket) {
           pBracket.mesh.visible = pBracket.visible;
           pBracket.mesh.rotation.set(0, 0, 0);
-          // Exact v9.0 assembled position: (-52, -52, 72 - 25.1 - 4.0 = 42.9)
-          pBracket.mesh.position.set(-52.0, -52.0, 42.9 + ex * 68);
+          // Exact v10.1 assembled position: (+21.0, -28.0, 74.0 - 25.1 - 4.0 = 44.9)
+          pBracket.mesh.position.set(21.0, -28.0, 44.9 + ex * 68);
         }
 
         if (pSpkBracket) {
           pSpkBracket.mesh.visible = pSpkBracket.visible;
           pSpkBracket.mesh.rotation.set(0, 0, 0);
-          // Exact v7.0 assembled position: (+52, -52, 72 - 5.5 - 3.0 = 63.5)
-          pSpkBracket.mesh.position.set(52.0, -52.0, 63.5 + ex * 68);
+          // Exact v10.1 assembled position: (+57.5, -28.0, 74.0 - 5.5 - 3.0 = 65.5)
+          pSpkBracket.mesh.position.set(57.5, -28.0, 65.5 + ex * 68);
         }
 
         lidCompGroup.position.set(0, 0, ex * 92);
@@ -1814,7 +1813,7 @@
         if (pCover) {
           pCover.mesh.visible = pCover.visible;
           pCover.mesh.rotation.set(0, 0, 0);
-          pCover.mesh.position.set(0, 0, 72.0 + ex * 126);
+          pCover.mesh.position.set(0, 0, 74.0 + ex * 126);
         }
       }
 
@@ -1950,10 +1949,13 @@
 
         if (singleH > bed || singleW > bed) {
           fit.className = 'fit-banner warn';
-          fit.innerHTML = `<strong>⚠ Vượt khổ bàn in ${bed}×${bed} mm!</strong> Chi tiết dài ${singleH.toFixed(1)} mm > ${bed} mm.`;
+          fit.innerHTML = `<strong>⚠ Vượt khổ bàn in ${bed}×${bed} mm!</strong> Chi tiết kích thước ${singleW.toFixed(1)}×${singleH.toFixed(1)} mm > ${bed} mm.`;
+        } else if (pBase.stats.size.x + 28 > bed) {
+          fit.className = 'fit-banner ok';
+          fit.innerHTML = `<strong>✓ Vừa bàn in ${bed}×${bed} mm (chia 3 lần in, Support OFF):</strong><br/>Lần 1: Thân (${pBase.stats.size.x.toFixed(0)}×${pBase.stats.size.y.toFixed(0)} mm) • Lần 2: Nắp úp (${pCover.stats.size.x.toFixed(0)}×${pCover.stats.size.y.toFixed(0)} mm) • Lần 3: 2 Nẹp nhỏ (~15 phút).`;
         } else if (sideBySideW > bed) {
           fit.className = 'fit-banner ok';
-          fit.innerHTML = `<strong>✓ Vừa bàn in ${bed}×${bed} mm (chia 2 lần in):</strong><br/>Lần 1: Thân + Nẹp (${(pBase.stats.size.x + 24).toFixed(0)}×${singleH.toFixed(0)} mm) • Lần 2: Nắp (${pCover.stats.size.x.toFixed(0)}×${pCover.stats.size.y.toFixed(0)} mm).`;
+          fit.innerHTML = `<strong>✓ Vừa bàn in ${bed}×${bed} mm (chia 2 lần in):</strong><br/>Lần 1: Thân + 2 Nẹp (${(pBase.stats.size.x + 28).toFixed(0)}×${singleH.toFixed(0)} mm) • Lần 2: Nắp (${pCover.stats.size.x.toFixed(0)}×${pCover.stats.size.y.toFixed(0)} mm).`;
         } else {
           fit.className = 'fit-banner ok';
           fit.innerHTML = `<strong>✓ In gộp 1 lần vừa bàn ${bed}×${bed} mm!</strong> Tổng phủ bì ~${sideBySideW.toFixed(0)}×${singleH.toFixed(0)} mm.`;
@@ -2513,9 +2515,9 @@
           wrap.style.display = 'none';
         } else {
           wrap.style.display = 'flex';
-          if (state.clipAxis === 'x') { rng.min = -75; rng.max = 75; rng.value = 0; }
-          if (state.clipAxis === 'y') { rng.min = -115; rng.max = 115; rng.value = 14; }
-          if (state.clipAxis === 'z') { rng.min = 0; rng.max = 180; rng.value = 42; }
+          if (state.clipAxis === 'x') { rng.min = -85; rng.max = 85; rng.value = 0; }
+          if (state.clipAxis === 'y') { rng.min = -85; rng.max = 85; rng.value = 0; }
+          if (state.clipAxis === 'z') { rng.min = 0; rng.max = 180; rng.value = 45; }
           state.clipVal = Number(rng.value);
           document.getElementById('clipAxisLabel').textContent = `Cắt theo trục ${state.clipAxis.toUpperCase()}`;
           document.getElementById('valClip').textContent = `${state.clipVal.toFixed(1)} mm`;

@@ -47,7 +47,7 @@ Hệ thống khóa thông minh điều khiển **khóa chốt điện từ LY-03
 │   ├── mp3/0001.mp3..0008.mp3
 │   └── README.md
 ├── Smart_key/               # Thiết kế phần cứng KiCad 10 (Schematic, PCB 2 lớp, Gerber)
-├── mo_hinh_3d/              # Mô hình vỏ hộp in 3D (.STL, .SCAD, bản v5.0)
+├── mo_hinh_3d/              # Mô hình vỏ hộp in 3D (.STL, .SCAD, bản v10.1 — 166×166×77 mm, bàn in 17×17)
 ├── Document/                # Bộ Datasheet đầy đủ cho toàn bộ linh kiện trên PCB
 ├── PROJECT_CONTEXT.md       # Tài liệu tổng hợp kiến trúc & bảng phân chân chuẩn
 └── README.md

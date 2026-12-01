@@ -2,54 +2,30 @@
 // ĐỀ TÀI: HỆ THỐNG CỬA BẢO MẬT TÍCH HỢP VÂN TAY AS608, RFID RC522, KEYPAD 4x4,
 //         LCD 16x2 I2C, DFPLAYER MINI + LOA OVAL 2415 & KHAY PIN 3x18650
 // NHÓM 13: Vũ Hữu Hoạt - Nguyễn Tuấn Sơn
-// BẢN v9.1 - VÂN TAY AS608 TRÁI BÀN PHÍM, RFID XOAY NGANG KHẮC BIỂU TƯỢNG SÓNG & CHUẨN ỐC M2/M3
+// BẢN v10.1 - PHỔ THÔNG BÀN IN 170x170x170 MM (166 x 166 x 77 MM) — KIỂM ĐỊNH 100% DÂY BUS 10CM & DUNG SAI FDM!
 // Đơn vị: mm
 // ============================================================================
-// CÁC NÂNG CẤP CHÍNH Ở BẢN v9.1 (kế thừa toàn bộ v9.0):
-// - KHẮC CHÌM BIỂU TƯỢNG RFID MẪU 1 (khung thẻ bo góc 42×26 mm + 4 vòng sóng
-//   không tiếp xúc EMVCo) sâu 0.40 mm (đúng 2 lớp 0.20 mm) ngay giữa hàng trên
-//   (0, +66) -> mặt ngoài vẫn phẳng in úp KHÔNG SUPPORT, còn 1.4 mm thịt nhựa đặc!
-// - ĐỔI TOÀN BỘ 14 VỊ TRÍ ỐC NHỎ SANG CHUẨN ỐC M2 PHỔ BIẾN (r_pilot=0.90 mm /
-//   Ø1.80 mm tự taro nhựa cho RFID RC522, LCD 16×2, Loa 2415; rãnh oval Ø2.24 mm
-//   + hốc đầu Ø4.50 mm cho Keypad 4×4; lỗ xuyên Ø2.30 mm trên nẹp Loa 2415).
-//   Toàn bộ hộp giờ chỉ dùng đúng 2 cỡ ốc: 10 con M3 + 14 con M2 (4 tán M2)!
-// - Mặt trước 3 hàng đối xứng tuyệt đối (148 x 216 x 72 mm):
-//   + Hàng 1 (Trên giữa): RFID RC522 HW-126 XOAY NGANG (60 x 40 mm tại 0, +66),
-//     hàng 8 chân SPI hướng sang PHẢI (+X) chạy dọc theo Y SONG SONG hoàn toàn với
-//     giắc J3 trên PCB (+34.85, +14.3) -> cắm thẳng bẹ Dupont 8P KHÔNG xoắn/lệch!
-//   + Hàng 2 (Giữa): LCD 16x2 I2C (0, +8).
-//   + Hàng 3 (Dưới): AS608 nhô +17mm (-52, -52) | Keypad 4x4 (0, -52) | Loa Oval 2415 (+52, -52).
-// - Xoay dọc 90° cặp trụ vít M3 (±16.8 mm theo trục Y) & tấm chặn lưng AS608 (24 x 44 mm,
-//   khe chữ U mở sang phải +X hướng về J5) -> bề ngang ống lồng chỉ 26.1 mm, lọt gọn
-//   trong khe 33.9 mm bên trái bàn phím, cách đỉnh khay pin +19.9 mm theo chiều Z!
-// - Dây AS608 (J5) rút ngắn từ 10.0 cm -> 7.3 cm (toàn bộ 7 bó dây trong hộp <= 7.3 cm!).
-// ============================================================================
-// CÁC NÂNG CẤP CHÍNH Ở BẢN v7.0:
-// 1. CẢM BIẾN VÂN TAY AS608 XOAY HƯỚNG THẲNG MẶT TRƯỚC (+Z):
-//    - Thân 45.1 x 20.3 x 21.0 mm cắm vuông góc từ mặt trong nắp xuyên ra ngoài:
-//      đầu lăng kính quang học vát (~35°) NHÔ HẲN RA MẶT TRƯỚC 17.0 mm (mặt kính
-//      hướng ra trước & hơi chếch lên đúng tư thế đặt ngón tay tự nhiên!).
-//    - Mặt trong nắp có ống lồng 4 vách sâu 25.0 mm (lọt lòng 21.1 x 21.8 mm)
-//      tích hợp 2 ngàm đàn hồi ăn khớp 2 rãnh hông AS608 (chống tuột ra trước)
-//      + 2 trụ vít M3 bắt nẹp chặn lưng NepGiu_AS608_Bracket có khe thoát cáp
-//      8 pin JST-ZH ở giữa (chống tụt vào trong khi ấn ngón tay mạnh!).
-//    - Khoảng trống phía sau AS608 tới đáy hộp còn dư ~40 mm (đủ cho cả bản
-//      AS608 dài 56 mm + bán kính uốn bó dây 8 pin 20 cm!).
-// 2. KHÔNG GIAN ĐI DÂY BUS 10-20 CM THOẢI MÁI (148 x 216 x 72 mm):
-//    - Nâng lòng sâu thân hộp lên 69.0 mm (phủ bì base_d=72 + nắp 3 = 75 mm)
-//      và rộng phủ bì 148 mm (vẫn in gọn 100% trên bàn in chuẩn 220x220 mm!):
-//      + Phía trên giắc Dupont đứng trên PCB (cao tới Z=36.1 mm) tới đáy bàn
-//        phím & giắc cắm còn dư 16~30 mm (không gập/gãy chân Dupont!).
-//      + Phía trên Khay Pin 3x18650 (Z=23 mm) tới giắc Dupont thẳng RC522 còn
-//        dư ~20 mm!
-//      + Hành lang giữa PCB & Pin (142 x 44 mm) + 2 rãnh dây hông trái/phải
-//        (rộng 25.3 mm mỗi bên) tạo > 650 cm³ không gian cuộn gọn toàn bộ 6 bó
-//        dây bus dài 10-20 cm, kèm 4 móc luồn dây rút (zip-tie) đúc liền thân!
-// 3. GIỮ NGUYÊN 100% CHUẨN CƠ KHÍ & LỖ VÍT TỪ BẢN v6.0:
-//    - PCB KiCad thực tế 91.3 x 77.7 mm (4 trụ M3 chuẩn 86.4 x 72.7 mm).
-//    - Khay Pin 3x18650 (75 x 60 x 20 mm) trong ngăn riêng phía trên PCB.
-//    - Loa Oval 2415 (24 x 15 x 4.5 mm) + lưới 14 lỗ Ø2.0 mm + nẹp M2.5 riêng.
-//    - Đủ 4 lỗ vít cho RC522 HW-126 (bất đối xứng), LCD 16x2 (75x31) & Keypad 4x4 (60x59).
+// CÁC NÂNG CẤP CHÍNH Ở BẢN v10.1 (tối ưu & kiểm định cho bàn in 170x170x170 mm):
+// 1. KÍCH THƯỚC NGUYÊN KHỐI 166 x 166 x 74 mm (+ nắp 3 mm = 77 mm):
+//    - Vừa gọn bàn in 170 x 170 x 170 mm (dư 4 mm biên an toàn mỗi cạnh X/Y,
+//      KHÔNG cần cắt đôi hộp, in úp nắp KHÔNG CẦN SUPPORT!).
+//    - Nới dung sai gờ ngàm nắp lên 0.40 mm/cạnh (lỗ trụ góc R=5.2 mm) -> đóng nắp êm
+//      trên mọi máy in FDM không cần dũa!
+// 2. BỐ CỤC MẶT TRƯỚC 2 HÀNG ÁNH XẠ 1-1 GIẮC PCB -> 0 CHỒNG CHÉO DÂY, VỪA KHÍT DÂY BUS 10 CM THẬT!
+//    - Hàng 1 (Trên):
+//      + Trái (-18.5, +48): LCD 16x2 I2C ngay phía trên J2 LCD (-26.95, +67.5),
+//        dư 11.5–16.5 mm uốn giắc Dupont I2C tới vách trái (-80), dây bus 10 cm dư +9.9 mm!
+//      + Phải (+50.5, +34): RFID RC522 đặt dọc (40 x 60 mm, anten trên, 8 chân SPI dưới
+//        ngay sát J3 +34.85, +33.0) + khắc chìm thẻ dọc & 4 sóng NFC sâu 0.40 mm.
+//    - Hàng 2 (Dưới):
+//      + Trái (-33.5, -15.5): Bàn phím 4x4 nâng cao sát dưới LCD (khe 10.8 mm) -> rút ngắn
+//        khoảng cách tới J6 KEYBOARD xuống 60.6 mm (vừa dư +4.1 mm ngay cả với dây Dupont 10 cm thật!).
+//      + Giữa-Phải (+21.0, -28): Vân tay AS608 nhô +17 mm thẳng dưới J5 AS608 (+13.4, -1.3),
+//        nẹp 2xM3 khe cáp mở trái (-X), cách đỉnh pin +21.9 mm (+17.0 mm tính cả giắc JST-ZH!).
+//      + Phải (+57.5, -28): Loa Oval 2415 (khe thoát dây mở lên trên +Y hướng thẳng về J7!).
+// 3. ĐỐI CHIẾU 100% KICAD PCB (Smart_key.kicad_pcb) & CHUẨN ỐC M2/M3:
+//    - 4 lỗ bắt PCB khớp 0.00 mm (lưu ý lỗ PCB là Ø4.0 mm -> nên lót 4 long đen M3 cho ốc M3x6).
+//    - 0 va chạm 3D (Z min +17.0 mm), toàn bộ dùng đúng 10 con M3 + 14 con M2 (+ 4 tán M2).
 // ============================================================================
 
 $fn = 48;
@@ -60,11 +36,11 @@ mode = "explode";
 part = "mode";
 explode_dist = 46;
 
-// --- 1. KÍCH THƯỚC TỔNG THỂ HỘP (In vừa bàn 220x220mm theo 2 lần in, dư khoang dây 20cm!) ---
-box_w    = 148.0;     // Rộng phủ bì 148 mm (Lòng trong 142 mm -> dư 25.3 mm mỗi bên PCB đi dây!)
-box_h    = 216.0;     // Cao phủ bì 216 mm (Lòng trong 210 mm -> vừa bàn in 220 mm)
-base_d   = 72.0;      // Sâu thân dưới 72 mm (Lòng 69 mm -> dư >16..40 mm cho dây bus 10-20 cm & AS608!)
-lid_d    = 3.0;       // Nắp mặt trước dày 3.0 mm (mặt trước phẳng tuyệt đối Z=3 để in úp không support)
+// --- 1. KÍCH THƯỚC TỔNG THỂ HỘP (Chuẩn bàn in 170x170x170 mm, dư 4 mm biên X/Y!) ---
+box_w    = 166.0;     // Rộng phủ bì 166 mm (Lòng trong 160 mm -> hành lang dây 34.4 mm mỗi bên!)
+box_h    = 166.0;     // Cao phủ bì 166 mm (Lòng trong 160 mm -> vừa bàn in 170 x 170 mm!)
+base_d   = 74.0;      // Sâu thân dưới 74 mm (Lòng 71 mm -> khoảng hở Z min +17..61 mm tính cả giắc!)
+lid_d    = 3.0;       // Nắp mặt trước dày 3.0 mm (mặt trước phẳng Z=3.0 -> lật úp in không support)
 wall     = 3.0;       // Thành hộp dày 3.0 mm
 corner_r = 7.5;       // Bo góc phủ bì
 
@@ -72,71 +48,69 @@ corner_r = 7.5;       // Bo góc phủ bì
 pcb_w         = 91.3;   // Rộng thật từ Edge.Cuts (86.7..178.0)
 pcb_h         = 77.7;   // Cao thật từ Edge.Cuts (73.6..151.3)
 pcb_x_off     = 0.0;
-pcb_y_off     = 14.0;   // Đặt nửa giữa-trên (Y: -24.85..+52.85) -> 0 vắt chéo dây, mọi dây 3..10 cm!
+pcb_y_off     = 32.75;  // Nửa trên (Y: -6.10..+71.60) -> cách vách trên 8.4 mm (anten ESP32 thoáng!), cách pin 5.0 mm
 pcb_hole_xl   = -43.15; // Tọa độ X lỗ trái (so với tâm PCB)
 pcb_hole_xr   = 43.25;  // Tọa độ X lỗ phải (pitch ngang chính xác 86.40 mm)
 pcb_hole_dy   = 72.70;  // Pitch dọc chính xác 72.70 mm (±36.35 mm)
 standoff_h    = 5.0;    // Chiều cao trụ đỡ PCB
 
-// --- 3. KHOANG ĐẶT KHAY PIN 3x18650 CHÂN HÀN Ở ĐÁY DƯỚI (75 x 60 x 20 mm) ---
-bat_x         = 0.0;    // Cân đối chính giữa đáy dưới (còn dư 27.8 mm hành lang dây MỖI BÊN!)
-bat_y         = -69.0;  // Chiếm Y: -102.7 .. -35.3 mm (ngay dưới J4 INPUT 4.3 cm, cách anten ESP32 >115 mm!)
+// --- 3. KHOANG ĐẶT KHAY PIN 3x18650 CHÂN HÀN Ở NỬA DƯỚI (75 x 60 x 20 mm) ---
+bat_x         = 0.0;    // Cân đối chính giữa đáy dưới (dư 36.8 mm hành lang dây MỖI BÊN!)
+bat_y         = -44.8;  // Chiếm Y: -78.5 .. -11.1 mm (cách đáy 1.5 mm, ngay dưới J4 INPUT!)
 bat_inner_w   = 82.0;   // Lọt lòng 82 mm (khay 75 mm + 3.5 mm mỗi đầu cho chân đồng & mối hàn 3S!)
 bat_inner_h   = 63.0;   // Lọt lòng 63 mm (khay 60 mm + 3 mm dung sai FDM)
 bat_wall_h    = 14.0;   // Chiều cao thành ôm khay pin (pin cao 20 mm -> dễ móc lấy pin)
 bat_wall_t    = 2.2;    // Bề dày thành ngăn pin
 
-// --- 4. HÀNG 1 (TRÊN GIỮA): RFID RC522 HW-126 XOAY NGANG (60 x 40 mm) ---
-// Header 8 chân SPI nằm dọc cạnh PHẢI (+X = +27 mm), song song hoàn toàn với giắc J3 trên PCB!
-rc_x          = 0.0;    // Chính giữa hàng trên, đối xứng thẳng hàng với LCD (0,+8) & Keypad (0,-52)
-rc_y          = 66.0;   // Chiếm X: -30..+30 mm, Y: +46..+86 mm (cách LCD +20mm, trên hẳn mép PCB!)
-rc_pcb_w      = 61.4;   // Rộng lọt lòng khung định vị ngang (60.0 + 1.4 mm bù sai số lô mạch)
-rc_pcb_h      = 41.4;   // Cao lọt lòng khung định vị ngang (40.0 + 1.4 mm)
-rc_boss_h     = 1.8;    // Trụ vít M2.5 ngắn giữ RC522 sát nắp (tổng cách mặt ngoài ~4.5 mm)
-// 4 lỗ vít bất đối xứng hiệu chuẩn từ ảnh thật bo HW-126 xoay ngang +90° CCW (header bên phải +X):
-rc_ant_dx     = -23.1;  // X phía đầu anten (-X): -23.1 mm
-rc_ant_dy     = 27.7;   // 2 lỗ phía anten cách nhau dọc Y: ±13.85 mm
-rc_ic_dx      = 14.8;   // X phía IC/header (+X): +14.8 mm
-rc_ic_dy      = 35.8;   // 2 lỗ phía IC/header cách nhau dọc Y: ±17.90 mm
+// --- 4. HÀNG 1 (TRÊN): LCD 16x2 I2C (TRÁI) & RFID RC522 DỌC (PHẢI) ---
+// 4.1. Màn hình LCD 16x2 I2C (TC1602A: 80 x 36 mm) ngay phía trên J2 LCD (-26.95, +67.5)
+lcd_x         = -18.5;  // Dịch phải +3.5 mm -> dư 11.5..16.5 mm uốn giắc Dupont I2C tới vách trái (-80)!
+lcd_y         = 48.0;   // Bo 80x36 mm chiếm Y: +30..+66 mm (cách Keypad +10.8 mm!)
+lcd_cut_w     = 72.2;   // Cửa sổ hở bezel kim loại (71.3 + 0.9 mm)
+lcd_cut_h     = 27.6;   // Cửa sổ hở bezel kim loại (26.8 + 0.8 mm theo datasheet TC1602A)
+lcd_hole_dx   = 75.0;   // Tâm 4 lỗ vít M2 ngang
+lcd_hole_dy   = 31.0;   // Tâm 4 lỗ vít M2 dọc
+lcd_boss_h    = 6.0;    // Trụ vít mặt trong cao 6.0 mm (bezel 8.9 - nắp 3.0 ≈ 5.9 mm)
 
-// --- 4.2. CẢM BIẾN VÂN TAY AS608 (HÀNG 3 BÊN TRÁI BÀN PHÍM, ĐỐI XỨNG LOA 2415!) ---
-// Thân 45.1 x 20.3 x 21.0 mm cắm vuông góc hướng mặt quét ra đằng trước (+Z nhô +17 mm)!
-// Cặp trụ vít M3 & tấm chặn lưng xoay dọc 90° (trên/dưới ±Y) -> gọn ngang chỉ 26.1 mm!
-as_x          = -52.0;  // Đối xứng hoàn hảo với Loa Oval 2415 (+52, -52) qua tâm Bàn phím (0, -52)
-as_y          = -52.0;  // Ngang hàng tâm Bàn phím 4x4 & Loa Oval 2415
+// 4.2. RFID RC522 HW-126 ĐẶT DỌC (40 x 60 mm — Anten trên +Y, 8 chân SPI dưới -Y ngay sát J3!)
+rc_x          = 50.5;   // Góc trên phải (X: +28.0..+73.0 mm -> cách LCD +6.3 mm, cách trụ góc +4.1 mm!)
+rc_y          = 34.0;   // Chiếm Y: +3.3..+66.5 mm -> đầu cắm 8 chân SPI ở (+50.5, +7) ngay sát J3 (+34.85, +33)!
+rc_pcb_w      = 41.4;   // Rộng lọt lòng khung định vị dọc (40.0 + 1.4 mm bù sai số lô mạch)
+rc_pcb_h      = 61.4;   // Cao lọt lòng khung định vị dọc (60.0 + 1.4 mm)
+rc_boss_h     = 1.8;    // Trụ vít M2 ngắn giữ RC522 sát nắp (tổng cách mặt ngoài ~4.5 mm)
+// 4 lỗ vít bất đối xứng hiệu chuẩn từ ảnh thật bo HW-126 đặt dọc chuẩn (anten trên +Y, header dưới -Y):
+rc_ant_dx     = 27.7;   // 2 lỗ phía đầu anten (+Y) cách nhau ngang X: ±13.85 mm
+rc_ant_dy     = 23.1;   // Y phía đầu anten (+Y): +23.1 mm
+rc_ic_dx      = 35.8;   // 2 lỗ phía IC/header (-Y) cách nhau ngang X: ±17.90 mm
+rc_ic_dy      = -14.8;  // Y phía IC/header (-Y): -14.8 mm
+
+// --- 5. HÀNG 2 (DƯỚI): KEYPAD 4x4 (TRÁI) | VÂN TAY AS608 (GIỮA-PHẢI) | LOA OVAL 2415 (PHẢI) ---
+// 5.1. Bàn phím cứng ma trận 4x4 (khung 65x64mm + đuôi PCB xanh 8.5mm) nâng gọn dưới LCD & J6!
+kp_x          = -33.5;  // Chiếm X: -68.5..+1.5 mm (cân đối cột trái dưới LCD, rút ngắn dây tới J6!)
+kp_y          = -15.5;  // Khung đen Y: -47.5..+16.5; đuôi PCB xanh tới Y = -56.0 -> dây J6 chỉ 60.6 mm (dư với dây 10 cm!)
+kp_cut_w      = 57.5;   // Cửa sổ bo góc để lộ 16 phím, giữ thịt nhựa quanh 4 lỗ vít
+kp_cut_h      = 56.5;
+kp_cut_r      = 5.0;    // Bo góc cửa sổ phím
+kp_hole_dx    = 60.0;   // Pitch ngang 4 lỗ vít M2 góc mặt bích (±30.0 mm)
+kp_hole_dy    = 59.0;   // Pitch dọc 4 lỗ vít M2 góc mặt bích (±29.5 mm)
+
+// 5.2. Cảm biến vân tay AS608 ngay thẳng dưới giắc J5 AS608 (+13.4, -1.3) -> dây ~4.0 cm, 0 cắt chéo!
+as_x          = 21.0;   // Giữa-phải (X: +7.95..+34.05 mm -> cách Keypad +6.45 mm, cách Loa +8.55 mm!)
+as_y          = -28.0;  // Chiếm Y: -50..-6 mm -> cách đáy RFID +9.3 mm, không đè PCB, cách Pin +21.9 mm theo Z!
 as_cut_w      = 21.3;   // Rộng lỗ xuyên & ống lồng (20.3 + 1.0 mm bù co ngót FDM -> trượt êm!)
 as_cut_h      = 22.0;   // Cao lỗ xuyên & ống lồng (21.0 + 1.0 mm)
 as_body_len   = 45.1;   // Tổng chiều dài thân AS608 (bản NshopVN; đổi 56.0 nếu dùng bản DY50 dài)
 as_protrude   = 17.0;   // Phần đầu lăng kính vát NHÔ RA MẶT TRƯỚC NẮP (quét cực tiện, không cấn viền!)
-as_sleeve_d   = as_body_len - as_protrude - lid_d; // Sâu ống lồng mặt trong nắp = 25.1 mm (đúng sát lưng PCB AS608!)
+as_sleeve_d   = as_body_len - as_protrude - lid_d; // Sâu ống lồng mặt trong nắp = 25.1 mm (sát lưng PCB AS608!)
 as_post_dy    = 33.6;   // Khoảng cách tâm 2 trụ vít M3 dọc trục Y bắt nẹp chặn lưng AS608 (±16.8 mm)
 
-// --- 5. HÀNG 2 (GIỮA): MÀN HÌNH LCD 16x2 I2C (TC1602A: 80 x 36 mm) ---
-lcd_x         = 0.0;
-lcd_y         = 8.0;    // Bo 80x36 mm chiếm Y: -10 .. +26 mm
-lcd_cut_w     = 72.2;   // Cửa sổ hở bezel kim loại (71.3 + 0.9 mm)
-lcd_cut_h     = 27.6;   // Cửa sổ hở bezel kim loại (26.8 + 0.8 mm theo datasheet TC1602A)
-lcd_hole_dx   = 75.0;   // Tâm 4 lỗ vít M2.5 ngang
-lcd_hole_dy   = 31.0;   // Tâm 4 lỗ vít M2.5 dọc
-lcd_boss_h    = 6.0;    // Trụ vít mặt trong cao 6.0 mm (bezel 8.9 - nắp 3.0 ≈ 5.9 mm)
-
-// --- 6. HÀNG 3 (DƯỚI): BÀN PHÍM 4x4 (GIỮA) & LOA OVAL 2415 (PHẢI) ---
-// 6.1. Bàn phím cứng ma trận 4x4 (khung 65x64mm + đuôi PCB xanh 8.5mm)
-kp_x          = 0.0;
-kp_y          = -52.0;  // Khung đen Y: -84..-20 mm; đuôi PCB xanh tới Y = -92.5 mm
-kp_cut_w      = 57.5;   // Cửa sổ bo góc để lộ 16 phím, giữ 2.49 mm thịt nhựa quanh 4 lỗ vít!
-kp_cut_h      = 56.5;
-kp_cut_r      = 5.0;    // Bo góc cửa sổ phím
-kp_hole_dx    = 60.0;   // Pitch ngang 4 lỗ vít M2.5 góc mặt bích (±30.0 mm)
-kp_hole_dy    = 59.0;   // Pitch dọc 4 lỗ vít M2.5 góc mặt bích (±29.5 mm)
-
-// 6.2. Loa Oval 2415 8Ω 1W (24 x 15 x 4.5 mm, xoay dọc bên phải bàn phím)
-spk_x         = 52.0;   // Rộng hộp 148 -> dịch sang +52 mm thoáng rộng
-spk_y         = -52.0;
+// 5.3. Loa Oval 2415 8Ω 1W (24 x 15 x 4.5 mm, xoay dọc bên phải AS608, khe dây mở lên trên về J7!)
+spk_x         = 57.5;   // Chiếm X: +42.6..+72.4 mm (cách gờ phải 5.4 mm)
+spk_y         = -28.0;  // Ngang tâm AS608 (Y: -42.3..-13.7 mm, cách RFID +17.0 mm!)
 spk_w         = 16.0;   // Rộng lọt lòng hốc oval (15.0 + 1.0 mm bù co ngót FDM + viền mút)
 spk_l         = 25.0;   // Dài lọt lòng hốc oval (24.0 + 1.0 mm)
 spk_d         = 5.0;    // Sâu hốc ôm thân loa 4.5 mm
-spk_post_dx   = 22.8;   // Khoảng cách tâm 2 trụ vít M2.5 kẹp loa (±11.4 mm)
+spk_post_dx   = 22.8;   // Khoảng cách tâm 2 trụ vít M2 kẹp loa (±11.4 mm)
 
 // ============================================================================
 // MODULE TIỆN ÍCH
@@ -168,7 +142,7 @@ module standoff(h_post, r_outer=4.2, r_inner=1.45, blind_floor=0) {
 }
 
 module cable_tie_anchor() {
-    // Móc cầu nhỏ trên sàn hộp để luồn dây rút (zip-tie 3-4mm) gom bó dây bus 10-20cm gọn gàng
+    // Móc cầu nhỏ trên sàn hộp để luồn dây rút (zip-tie 3-4mm) gom bó dây bus 10 cm gọn gàng
     difference() {
         translate([0, 0, 3.0]) cube([10.0, 5.0, 6.0], center=true);
         translate([0, 0, 2.0]) cube([5.5, 8.0, 3.2], center=true);
@@ -176,15 +150,15 @@ module cable_tie_anchor() {
 }
 
 module rfid_contactless_icon_2d() {
-    // MẪU 1: Khung thẻ từ bo góc (42 x 26 mm, nét 1.5 mm) + Biểu tượng 4 vòng sóng không tiếp xúc (EMVCo/NFC)
+    // Biểu tượng thẻ từ đặt DỌC (28 x 44 mm, nét 1.5 mm) + 4 vòng sóng NFC/EMVCo mở hướng lên (+Y)
     // Toàn bộ nét dày 1.45-1.50 mm -> in FDM đầu phun 0.4 mm sắc nét, khắc chìm 0.40 mm (2 lớp) KHÔNG CẦN SUPPORT!
     difference() {
-        offset(r=4.0) square([42.0 - 8.0, 26.0 - 8.0], center=true);
-        offset(r=2.5) square([39.0 - 5.0, 23.0 - 5.0], center=true);
+        offset(r=4.0) square([28.0 - 8.0, 44.0 - 8.0], center=true);
+        offset(r=2.5) square([25.0 - 5.0, 41.0 - 5.0], center=true);
     }
-    // Chấm gốc sóng + 4 vòng sóng đồng tâm mở góc ±44° cân đối chính giữa khung thẻ
-    x0 = -6.2;
-    translate([x0, 0]) {
+    // Chấm gốc sóng + 4 vòng sóng đồng tâm mở góc ±42° hướng lên trên (+Y) cân đối giữa khung thẻ
+    y0 = -6.5;
+    translate([0, y0]) {
         circle(r=1.25);
         for (ri = [3.2, 6.2, 9.2, 12.2]) {
             intersection() {
@@ -192,11 +166,11 @@ module rfid_contactless_icon_2d() {
                     circle(r = ri + 1.45);
                     circle(r = ri);
                 }
-                // Quạt góc ±44° sang phải (+X)
+                // Quạt góc ±42° hướng lên (+Y)
                 polygon([
                     [0, 0],
-                    [20.0,  20.0 * tan(44)],
-                    [20.0, -20.0 * tan(44)]
+                    [-20.0 * tan(42), 20.0],
+                    [ 20.0 * tan(42), 20.0]
                 ]);
             }
         }
@@ -204,19 +178,19 @@ module rfid_contactless_icon_2d() {
 }
 
 // ============================================================================
-// CHI TIẾT 1: THÂN HỘP DƯỚI (BASE ENCLOSURE - 148 x 216 x 72 mm)
+// CHI TIẾT 1: THÂN HỘP DƯỚI (BASE ENCLOSURE - 166 x 166 x 74 mm)
 // ============================================================================
 module base_enclosure() {
     difference() {
         rounded_box(box_w, box_h, base_d, corner_r);
 
-        // Khoét rỗng lòng hộp (142 x 210 x 69 mm -> dư >650 cm³ đi dây bus 10-20cm!)
+        // Khoét rỗng lòng hộp (160 x 160 x 71 mm -> vừa bàn 170x170, 2 hành lang hông rộng 34.4 mm!)
         translate([0, 0, wall])
             rounded_box(box_w - 2*wall, box_h - 2*wall, base_d, corner_r - wall);
 
-        // 4 lỗ bắt vít treo tường / gắn cửa ở mặt đáy (M4 vát chìm, NGOÀI PCB & PIN!)
+        // 4 lỗ bắt vít treo tường / gắn cửa ở mặt đáy (M4 vát chìm, nằm gọn 2 hành lang hông ngoài PCB & PIN!)
         for (ix = [-1, 1], iy = [-1, 1]) {
-            translate([ix*56.0, iy*95.0, -0.5]) {
+            translate([ix*62.0, iy*54.0, -0.5]) {
                 cylinder(r=2.2, h=wall + 1);
                 translate([0, 0, 1.4]) cylinder(r1=2.2, r2=4.2, h=2.1);
             }
@@ -228,30 +202,30 @@ module base_enclosure() {
                 cylinder(r=1.6, h=wall + 1);
         }
 
-        // Lỗ luồn dây âm mặt lưng (Ø18 mm) nằm gọn vùng trống phía trên PCB (giữa AS608 & RC522)
-        translate([0, 74.0, -0.5])
+        // Lỗ luồn dây âm mặt lưng (Ø18 mm) nằm gọn hành lang trái trống ngoài PCB & Pin
+        translate([-62.0, 10.0, -0.5])
             cylinder(r=9.0, h=wall + 1);
 
         // Cổng luồn dây KHÓA CHỐT 12V ở VÁCH HÔNG TRÁI (Ø8.5 mm - thẳng J8 Lock trên PCB!)
         translate([-box_w/2 + wall/2, pcb_y_off + 25.45, 22.0])
             rotate([0, 90, 0]) cylinder(r=4.25, h=wall*3, center=true);
 
-        // Cổng nguồn DC 12V phụ ở CẠNH HÔNG TRÁI-GIỮA gần J4 INPUT (Ø9.0 mm) & ĐÁY DƯỚI TRÁI (Ø9.0 mm)
-        translate([-56.0, -box_h/2 + wall/2, 20.0])
+        // Cổng nguồn DC 12V phụ ở CẠNH ĐÁY DƯỚI TRÁI (Ø9.0 mm - thẳng vào hành lang trái gần J4 & Pin)
+        translate([-60.0, -box_h/2 + wall/2, 20.0])
             rotate([90, 0, 0]) cylinder(r=4.5, h=wall*3, center=true);
 
-        // Cổng phụ / cáp nạp UART0 hoặc dây khóa hông PHẢI (Ø8.5 mm - thẳng J1 UART0)
-        translate([box_w/2 - wall/2, pcb_y_off - 17.93, 20.0])
+        // Cổng cáp nạp UART0 ở VÁCH HÔNG PHẢI (Ø8.5 mm - thẳng J1 UART0 trên PCB!)
+        translate([box_w/2 - wall/2, pcb_y_off - 21.7, 20.0])
             rotate([0, 90, 0]) cylinder(r=4.25, h=wall*3, center=true);
     }
 
-    // 4 Trụ bắt vít nắp hộp M3 ở 4 góc (±66.5, ±100.5)
+    // 4 Trụ bắt vít nắp hộp M3 ở 4 góc (±75.5, ±75.5)
     for (ix = [-1, 1], iy = [-1, 1]) {
         translate([ix*(box_w/2 - 7.5), iy*(box_h/2 - 7.5), wall])
             standoff(base_d - wall - 0.2, r_outer=4.6, r_inner=1.45);
     }
 
-    // --- KHU VỰC 1 (NỬA DƯỚI): 4 TRỤ VÍT & GỜ ĐỊNH VỊ PCB THỰC TẾ 91.3 x 77.7 mm ---
+    // --- KHU VỰC 1 (NỬA TRÊN): 4 TRỤ VÍT & GỜ ĐỊNH VỊ PCB THỰC TẾ 91.3 x 77.7 mm ---
     for (hx = [pcb_hole_xl, pcb_hole_xr], iy = [-1, 1]) {
         translate([pcb_x_off + hx, pcb_y_off + iy*(pcb_hole_dy/2), wall])
             standoff(standoff_h, r_outer=3.5, r_inner=1.45);
@@ -266,7 +240,7 @@ module base_enclosure() {
             cube([12.0, 2.0, standoff_h + 2.0], center=true);
     }
 
-    // --- KHU VỰC 2 (PHÍA TRÊN PCB): KHOANG CHỨA KHAY PIN 3x18650 CHÂN HÀN (82 x 63 mm) ---
+    // --- KHU VỰC 2 (NỬA DƯỚI): KHOANG CHỨA KHAY PIN 3x18650 CHÂN HÀN (82 x 63 mm) ---
     // Mở thoáng hoàn toàn 46 mm ở giữa 2 đầu ngắn -> KHÔNG BAO GIỜ cấn chân đồng & mối hàn 3S!
     translate([bat_x, bat_y, wall]) {
         bw = bat_inner_w;
@@ -282,7 +256,7 @@ module base_enclosure() {
             // Rãnh ngón tay ở giữa vách trên & dưới để dễ móc lấy khay pin
             translate([0,  bh/2 + bt/2, bat_wall_h]) cube([28.0, bt*3, 14.0], center=true);
             translate([0, -bh/2 - bt/2, bat_wall_h]) cube([28.0, bt*3, 14.0], center=true);
-            // MỞ THOÁNG 46 mm trên CẢ 2 VÁCH ĐẦU NGẮN (chỉ giữ 2 vai góc 8.5 mm định vị!) -> dư chỗ cho toàn bộ 6 mối hàn 3S & dây ra!
+            // MỞ THOÁNG 46 mm trên CẢ 2 VÁCH ĐẦU NGẮN (chỉ giữ 2 vai góc 8.5 mm định vị!)
             translate([-bw/2 - bt/2, 0, bat_wall_h/2 + 1.0]) cube([bt*3, 46.0, bat_wall_h + 4.0], center=true);
             translate([ bw/2 + bt/2, 0, bat_wall_h/2 + 1.0]) cube([bt*3, 46.0, bat_wall_h + 4.0], center=true);
             // 2 cặp khe luồn dây rút (zip-tie) trên vách trên/dưới
@@ -293,16 +267,15 @@ module base_enclosure() {
         }
     }
 
-    // --- KHU VỰC 3: 4 MÓC BUỘC DÂY RÚT (ZIP-TIE ANCHORS) GOM BÓ DÂY DỌC 2 RÃNH HÔNG ---
-    // Đặt dọc 2 hành lang dây hông trái/phải rộng 25..28 mm (hoàn toàn ngoài PCB & ngoài Pin!)
-    translate([-58.0,  14.0, wall]) rotate([0, 0, 90]) cable_tie_anchor(); // Hông trái-trên (dây LCD J2 + Khóa J8 + AS608)
-    translate([ 58.0,  14.0, wall]) rotate([0, 0, 90]) cable_tie_anchor(); // Hông phải-trên (dây RFID J3 + UART0 J1)
-    translate([-58.0, -58.0, wall]) rotate([0, 0, 90]) cable_tie_anchor(); // Hông trái-dưới (dây Pin J4 + Keypad J6)
-    translate([ 58.0, -58.0, wall]) rotate([0, 0, 90]) cable_tie_anchor(); // Hông phải-dưới (dây Loa J7)
+    // --- KHU VỰC 3: 4 MÓC BUỘC DÂY RÚT (ZIP-TIE ANCHORS) DỌC 2 RÃNH HÔNG RỘNG 34.4 MM ---
+    translate([-62.0,  32.0, wall]) rotate([0, 0, 90]) cable_tie_anchor(); // Hông trái-trên (J2 LCD + J8 Lock)
+    translate([ 62.0,  32.0, wall]) rotate([0, 0, 90]) cable_tie_anchor(); // Hông phải-trên (J3 RFID + J1 UART0)
+    translate([-62.0, -24.0, wall]) rotate([0, 0, 90]) cable_tie_anchor(); // Hông trái-dưới (J4 Pin + J6 Keypad)
+    translate([ 62.0, -24.0, wall]) rotate([0, 0, 90]) cable_tie_anchor(); // Hông phải-dưới (J7 Loa + J5 AS608)
 }
 
 // ============================================================================
-// CHI TIẾT 2: NẮP MẶT TRƯỚC (FRONT COVER - 148 x 216 x 3.0 mm)
+// CHI TIẾT 2: NẮP MẶT TRƯỚC (FRONT COVER - 166 x 166 x 3.0 mm)
 // ============================================================================
 module front_cover() {
     difference() {
@@ -310,42 +283,42 @@ module front_cover() {
             // Tấm nắp phẳng mỏng 3.0 mm (mặt ngoài phẳng Z=3.0 -> lật úp in không support!)
             rounded_box(box_w, box_h, lid_d, corner_r);
 
-            // Gờ ngàm định vị 4 cạnh (Interlocking lip) lọt vào lòng hộp 2.5 mm, khoét tránh 4 trụ góc
+            // Gờ ngàm định vị 4 cạnh (Interlocking lip) lọt vào lòng hộp 2.5 mm (hở 0.40 mm/cạnh -> đóng nắp êm mọi máy FDM!)
             translate([0, 0, -2.5])
                 difference() {
-                    rounded_box(box_w - 2*wall - 0.6, box_h - 2*wall - 0.6, 2.5, corner_r - wall);
+                    rounded_box(box_w - 2*wall - 0.8, box_h - 2*wall - 0.8, 2.5, corner_r - wall);
                     translate([0, 0, -0.5])
-                        rounded_box(box_w - 2*wall - 4.2, box_h - 2*wall - 4.2, 3.5, corner_r - wall - 1.5);
+                        rounded_box(box_w - 2*wall - 4.4, box_h - 2*wall - 4.4, 3.5, corner_r - wall - 1.5);
                     for (ix = [-1, 1], iy = [-1, 1]) {
                         translate([ix*(box_w/2 - 7.5), iy*(box_h/2 - 7.5), -0.5])
-                            cylinder(r=5.1, h=3.5);
+                            cylinder(r=5.2, h=3.5);
                     }
                 }
 
             // --- CÁC TRỤ VÍT & ỐNG LỒNG MẶT TRONG NẮP (Z <= 0) ---
-            // A. 4 Trụ vít M2.5 cho LCD 16x2 (tâm 75 x 31 mm, cao 6.0 mm, r=2.7 tránh bezel)
+            // A. 4 Trụ vít M2 cho LCD 16x2 (tâm 75 x 31 mm, cao 6.0 mm, r=2.7 tránh bezel)
             for (ix = [-1, 1], iy = [-1, 1]) {
                 translate([lcd_x + ix*(lcd_hole_dx/2), lcd_y + iy*(lcd_hole_dy/2), -lcd_boss_h])
                     cylinder(r=2.7, h=lcd_boss_h + 0.2);
             }
 
-            // B. 4 Trụ vít M2.5 ĐÚNG TỌA ĐỘ BẤT ĐỐI XỨNG cho RFID RC522 XOAY NGANG (header bên phải +X) + gờ 3 cạnh mở phải
-            for (iy = [-1, 1]) {
-                translate([rc_x + rc_ant_dx, rc_y + iy*(rc_ant_dy/2), -rc_boss_h])
+            // B. 4 Trụ vít M2 ĐÚNG TỌA ĐỘ BẤT ĐỐI XỨNG cho RFID RC522 ĐẶT DỌC (header dưới -Y) + gờ 3 cạnh mở dưới
+            for (ix = [-1, 1]) {
+                translate([rc_x + ix*(rc_ant_dx/2), rc_y + rc_ant_dy, -rc_boss_h])
                     cylinder(r=3.2, h=rc_boss_h + 0.2);
-                translate([rc_x + rc_ic_dx, rc_y + iy*(rc_ic_dy/2), -rc_boss_h])
+                translate([rc_x + ix*(rc_ic_dx/2), rc_y + rc_ic_dy, -rc_boss_h])
                     cylinder(r=3.2, h=rc_boss_h + 0.2);
             }
             t_rc = 1.8;
-            // Gờ trái (-X), gờ trên (+Y), gờ dưới (-Y) -> MỞ HẲN CẠNH PHẢI (+X) cho hàng 8 chân SPI thẳng!
+            // Gờ trái (-X), gờ phải (+X), gờ trên (+Y) -> MỞ HẲN CẠNH DƯỚI (-Y) cho hàng 8 chân SPI!
             translate([rc_x - rc_pcb_w/2 - t_rc/2, rc_y, -2.0])
-                cube([t_rc, rc_pcb_h + 2*t_rc, 4.0], center=true);
+                cube([t_rc, rc_pcb_h, 4.0], center=true);
+            translate([rc_x + rc_pcb_w/2 + t_rc/2, rc_y, -2.0])
+                cube([t_rc, rc_pcb_h, 4.0], center=true);
             translate([rc_x, rc_y + rc_pcb_h/2 + t_rc/2, -2.0])
-                cube([rc_pcb_w, t_rc, 4.0], center=true);
-            translate([rc_x, rc_y - rc_pcb_h/2 - t_rc/2, -2.0])
-                cube([rc_pcb_w, t_rc, 4.0], center=true);
+                cube([rc_pcb_w + 2*t_rc, t_rc, 4.0], center=true);
 
-            // C. ỐNG LỒNG 4 VÁCH ĐỊNH VỊ AS608 CẮM VUÔNG GÓC HƯỚNG MẶT QUÉT RA TRƯỚC (+Z) TẠI BÊN TRÁI BÀN PHÍM!
+            // C. ỐNG LỒNG 4 VÁCH ĐỊNH VỊ AS608 CẮM VUÔNG GÓC HƯỚNG MẶT QUÉT RA TRƯỚC (+Z) NGAY DƯỚI J5!
             t_as = 2.4;
             translate([as_x, as_y, -as_sleeve_d]) {
                 difference() {
@@ -361,7 +334,7 @@ module front_cover() {
                             cube([t_as*3, 1.2, 14.0], center=true);
                     }
                 }
-                // 2 gờ khóa nhỏ (in vát 45° không cần support!) gài vào 2 rãnh hông AS608 (tại Z_local = -3..-9)
+                // 2 gờ khóa nhỏ (in vát 45° không cần support!) gài vào 2 rãnh hông AS608
                 for (ix = [-1, 1]) {
                     translate([ix*(as_cut_w/2 - 0.35), 0, as_sleeve_d - 6.0])
                         hull() {
@@ -388,13 +361,13 @@ module front_cover() {
             translate([kp_x, kp_y + 32.7 + t_kp/2, -2.0])
                 cube([66.4 + 2*t_kp, t_kp, 4.0], center=true);
 
-            // E. Hốc kẹp hình OVAL & 2 trụ vít M2.5 cho Loa Oval 2415 (X = +52, Y = -52)
+            // E. Hốc kẹp hình OVAL & 2 trụ vít M2 cho Loa Oval 2415 (+56.5, -31) — khe dây mở LÊN TRÊN (+Y) về J7!
             translate([spk_x, spk_y, -spk_d]) {
                 difference() {
                     stadium(spk_w + 3.6, spk_l + 3.6, spk_d + 0.2);
                     translate([0, 0, -0.5]) stadium(spk_w, spk_l, spk_d + 1.2);
-                    // Khe thoát tai dây 7.5 mm ở cạnh dưới loa hướng thẳng xuống J7 Speaker
-                    translate([0, -spk_l/2 - 1.5, 0]) cube([7.5, 5.5, spk_d*3], center=true);
+                    // Khe thoát tai dây 7.5 mm ở cạnh TRÊN (+Y) loa hướng thẳng lên J7 Speaker!
+                    translate([0, spk_l/2 + 1.5, 0]) cube([7.5, 5.5, spk_d*3], center=true);
                 }
             }
             for (ix = [-1, 1]) {
@@ -406,7 +379,6 @@ module front_cover() {
         // === CÁC LỖ KHOÉT XUYÊN & LỖ REN MÙ TRÊN NẮP MẶT TRƯỚC ===
 
         // 1. LỖ XUYÊN THẲNG CHO ĐẦU LĂNG KÍNH AS608 NHÔ RA MẶT TRƯỚC (+Z 17 mm!)
-        // (Mở thoát miệng +0.2mm ở Z=-0.2..+5.0 tránh mặt đồng phẳng với lòng ống lồng & giữ nguyên 2 gờ khóa!)
         translate([as_x, as_y, 2.4])
             cube([as_cut_w + 0.2, as_cut_h + 0.2, 5.2], center=true);
         // 2 lỗ ren mù M3 trên 2 trụ dọc (±Y) chặn lưng AS608 (từ Z=-25.1 sâu lên Z=+1.2, không thủng mặt trước!)
@@ -415,17 +387,18 @@ module front_cover() {
                 cylinder(r=1.45, h=as_sleeve_d + 1.7);
         }
 
-        // 2. LỖ REN MÙ M2 (Ø1.80 mm tự taro nhựa) CHO 4 TRỤ RFID RC522 XOAY NGANG + VÙNG MỎNG RF 1.8 mm + KHẮC CHÌM MẪU 1!
-        for (iy = [-1, 1]) {
-            translate([rc_x + rc_ant_dx, rc_y + iy*(rc_ant_dy/2), -rc_boss_h - 0.5])
+        // 2. LỖ REN MÙ M2 (Ø1.80 mm tự taro nhựa) CHO 4 TRỤ RFID RC522 DỌC + VÙNG MỎNG RF 1.8 mm + KHẮC CHÌM!
+        for (ix = [-1, 1]) {
+            translate([rc_x + ix*(rc_ant_dx/2), rc_y + rc_ant_dy, -rc_boss_h - 0.5])
                 cylinder(r=0.90, h=rc_boss_h + 2.0);
-            translate([rc_x + rc_ic_dx, rc_y + iy*(rc_ic_dy/2), -rc_boss_h - 0.5])
+            translate([rc_x + ix*(rc_ic_dx/2), rc_y + rc_ic_dy, -rc_boss_h - 0.5])
                 cylinder(r=0.90, h=rc_boss_h + 2.0);
         }
-        translate([rc_x - 4.0, rc_y, -0.5])
-            cube([28.0, 26.0, 3.4], center=true);
-        // Khắc chìm biểu tượng thẻ & 4 vòng sóng RFID sâu đúng 0.40 mm (Z = 2.60..3.60) -> còn 1.40 mm nhựa đặc phía dưới!
-        translate([rc_x, rc_y, lid_d - 0.40])
+        // Vùng mỏng RF 1.8 mm phía sau cuộn anten (+Y), tránh hoàn toàn 4 trụ ốc M2
+        translate([rc_x, rc_y + 5.0, -0.5])
+            cube([24.0, 26.0, 3.4], center=true);
+        // Khắc chìm biểu tượng thẻ dọc & 4 vòng sóng RFID sâu đúng 0.40 mm (Z = 2.60..3.60) -> còn 1.40 mm nhựa đặc!
+        translate([rc_x, rc_y + 3.0, lid_d - 0.40])
             linear_extrude(height = 1.0)
                 rfid_contactless_icon_2d();
 
@@ -438,7 +411,6 @@ module front_cover() {
         }
 
         // 4. CỬA SỔ BO GÓC BÀN PHÍM 4x4 (57.5 x 56.5 mm, R=5mm) + 4 RÃNH OVAL VÍT M2 (±0.65 mm!)
-        // Dùng hốc bậc đáy phẳng (counterbore Ø4.5 mm, sâu 1.2 mm) + rãnh xuyên Ø2.24 mm -> bắt 4 bộ ốc + tán M2 cực khít!
         translate([kp_x, kp_y, -5.0])
             rounded_box(kp_cut_w, kp_cut_h, 15.0, kp_cut_r);
         for (ix = [-1, 1], iy = [-1, 1]) {
@@ -484,8 +456,9 @@ module front_cover() {
 }
 
 // ============================================================================
-// CHI TIẾT 3: TẤM CHẶN LƯNG AS608 XOAY DỌC CÓ KHE THOÁT CÁP MỞ PHẢI (24 x 44 x 4 mm)
+// CHI TIẾT 3: TẤM CHẶN LƯNG AS608 XOAY DỌC CÓ KHE THOÁT CÁP MỞ TRÁI (24 x 44 x 4 mm)
 // Bắt 2 vít M3 theo trục Y (±16.8 mm) vào đỉnh ống lồng (Z = -25.1 mm) -> chống tụt khi nhấn vân tay!
+// (Đối xứng trên/dưới nên có thể xoay 180° để mở khe trái -X về J5 hoặc mở phải +X tùy ý)
 // ============================================================================
 module as608_clamp_bracket() {
     difference() {
@@ -495,10 +468,9 @@ module as608_clamp_bracket() {
             translate([0, iy*(as_post_dy/2), -1.0])
                 cylinder(r=1.7, h=6.0);
         }
-        // Khe chữ U mở rộng sang PHẢI (+X: X = -7.8..+14.0, Y = -7.5..+7.5)
-        // Tránh thoáng hoàn toàn giắc trắng 8-pin JST-ZH rộng 12.4 mm (±6.2 mm) trên lưng AS608 thật!
-        // Còn gân trái dày 4.2 mm (X=-12..-7.8) + 2 vai trên/dưới (Y=±7.5..±22) tỳ chặt lưng PCB AS608!
-        translate([3.1, 0.0, 2.0])
+        // Khe chữ U mở rộng sang TRÁI (-X: X = -14.0..+7.8, Y = -7.5..+7.5) hướng thẳng về J5 (+13.4)
+        // Tránh thoáng hoàn toàn giắc trắng 8-pin JST-ZH rộng 12.4 mm trên lưng AS608 thật!
+        translate([-3.1, 0.0, 2.0])
             cube([21.8, 15.0, 12.0], center=true);
     }
 }
@@ -521,33 +493,24 @@ module speaker_clamp_bracket() {
 }
 
 // ============================================================================
-// MÔ PHỎNG LINH KIỆN THỰC TẾ (v7.0) ĐỂ KIỂM TRA VA CHẠM & KHÔNG GIAN DÂY
+// MÔ PHỎNG LINH KIỆN THỰC TẾ (v10.0) ĐỂ KIỂM TRA VA CHẠM & KHÔNG GIAN DÂY
 // ============================================================================
 module as608_forward_model() {
-    // AS608 thật (45.1 x 20.3 x 21.0 mm) cắm VUÔNG GÓC hướng mặt quét ra đằng trước (+Z)!
-    // Gốc (0,0,0) = tâm mặt trong nắp (Z_local=0). Đầu mũi lăng kính nhô tới Z_local = +20.0 (nhô 17mm ngoài nắp!)
-    // Mặt kính quang học vát nghiêng ~35° hướng ra trước (+Z) & hơi chếch lên (+Y)!
     z_rear = -as_sleeve_d; // -25.1 mm
     z_front = lid_d + as_protrude; // +20.0 mm
     difference() {
         union() {
-            // Thân chính từ lưng PCB (z_rear) ra tới chân đầu lăng kính (Z = +3.0)
             translate([0, 0, (z_rear + lid_d)/2])
                 cube([20.3, 21.0, lid_d - z_rear], center=true);
-            // Đầu lăng kính quang học vát nhô hẳn ra ngoài mặt trước nắp (Z = +3.0 .. +20.0 mm!)
             hull() {
-                // Đế nối tại mặt ngoài nắp (Z = +3.0)
                 translate([0, 0, lid_d + 0.5])
                     cube([20.3, 21.0, 1.0], center=true);
-                // Cạnh dưới đầu lăng kính nhô ra xa nhất (Z = +20.0, Y = -10.5..-4.5)
                 translate([0, -7.5, z_front - 0.5])
                     cube([20.3, 6.0, 1.0], center=true);
-                // Cạnh trên đầu lăng kính vát thoải (tạo mặt nghiêng ~35° hướng ra trước & hơi lên trên!)
                 translate([0, 9.0, lid_d + 5.5])
                     cube([20.3, 3.0, 1.0], center=true);
             }
         }
-        // 2 rãnh ngàm molded 2 bên sườn thân AS608 (khớp 2 gờ khóa trong ống lồng nắp!)
         for (ix = [-1, 1]) {
             translate([ix*9.6, 0, -6.0])
                 cube([3.2, 16.0, 8.8], center=true);
@@ -587,7 +550,7 @@ module components_preview() {
         }
     }
 
-    // 2. KHAY PIN 3x18650 (75 x 60 x 20 mm) PHÍA TRÊN PCB
+    // 2. KHAY PIN 3x18650 (75 x 60 x 20 mm) NỬA DƯỚI
     translate([bat_x, bat_y, wall]) {
         color([0.14, 0.15, 0.17])
         translate([0, 0, 10.0]) cube([75.0, 60.0, 20.0], center=true);
@@ -602,13 +565,13 @@ module components_preview() {
     translate([as_x, as_y, base_d])
         as608_forward_model();
 
-    // 4. RFID RC522 XOAY NGANG (HW-126: 60 x 40 x 1.6 mm, hàng 8 chân SPI bên phải +X song song J3!)
+    // 4. RFID RC522 ĐẶT DỌC (HW-126: 40 x 60 x 1.6 mm, hàng 8 chân SPI ở cạnh dưới -Y!)
     color([0.08, 0.32, 0.68])
     translate([rc_x, rc_y, base_d - rc_boss_h - 0.8])
-        cube([60.0, 40.0, 1.6], center=true);
+        cube([40.0, 60.0, 1.6], center=true);
     color([0.12, 0.12, 0.14])
-    translate([rc_x + 27.0, rc_y, base_d - rc_boss_h - 1.6 - 4.25])
-        cube([2.6, 20.5, 8.5], center=true);
+    translate([rc_x, rc_y - 27.0, base_d - rc_boss_h - 1.6 - 4.25])
+        cube([20.5, 2.6, 8.5], center=true);
 
     // 5. MÀN HÌNH LCD 16x2 I2C (80 x 36 mm + Bezel 71.3x26.8x8.9 + I2C sau)
     color([0.10, 0.42, 0.18])
