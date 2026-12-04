@@ -451,7 +451,6 @@ function resetJobWatchdog(job, label, ms = 25000) {
 
 function updateFpJobFromServer(srv) {
     const job = state.fpJob;
-    if (!job.active && srv.done && job.phase === srv.phase && job.message === srv.message) return;
     clearTimeout(job.hideTimer);
     job.phase = srv.phase || "";
     job.message = srv.message || "";
@@ -459,15 +458,15 @@ function updateFpJobFromServer(srv) {
     if (srv.done) {
         clearTimeout(job.timer);
         job.active = false;
+        job.reqId = 0; /* Chi hien thi 1 lan duy nhat, khong lap lai khi poll Firebase */
         if (job.ok) {
             const nameEl = document.getElementById("fpNameInput");
             if (nameEl) nameEl.value = "";
             state.fpIdDirty = false;
         }
-        showToast(job.message || "Hoàn tất đăng ký vân tay");
         job.hideTimer = setTimeout(() => {
             if (!job.active) { job.message = ""; renderJobBoxes(); }
-        }, 4500);
+        }, 3500);
     } else {
         job.active = true;
         resetJobWatchdog(job, "Đăng ký vân tay", 25000);
@@ -477,7 +476,6 @@ function updateFpJobFromServer(srv) {
 
 function updateRfidJobFromServer(srv) {
     const job = state.rfidJob;
-    if (!job.active && srv.done && job.phase === srv.phase && job.message === srv.message) return;
     clearTimeout(job.hideTimer);
     job.phase = srv.phase || "";
     job.message = srv.message || "";
@@ -485,14 +483,14 @@ function updateRfidJobFromServer(srv) {
     if (srv.done) {
         clearTimeout(job.timer);
         job.active = false;
+        job.reqId = 0; /* Chi hien thi 1 lan duy nhat, khong lap lai khi poll Firebase */
         if (job.ok) {
             const nameEl = document.getElementById("rfidScanNameInput");
             if (nameEl) nameEl.value = "";
         }
-        showToast(job.message || "Hoàn tất thêm thẻ RFID");
         job.hideTimer = setTimeout(() => {
             if (!job.active) { job.message = ""; renderJobBoxes(); }
-        }, 4500);
+        }, 3500);
     } else {
         job.active = true;
         resetJobWatchdog(job, "Quét thẻ RFID", 25000);
