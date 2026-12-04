@@ -74,13 +74,8 @@ function esc(str) {
         .replace(/"/g, "&quot;");
 }
 
-function showToast(msg) {
-    const stack = document.getElementById("toastStack");
-    const el = document.createElement("div");
-    el.className = "toast";
-    el.textContent = msg;
-    stack.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+function showToast(_msg) {
+    /* Da tat thong bao toast goc duoi ben phai theo yeu cau */
 }
 
 function askConfirm(title, message) {
