@@ -2,18 +2,40 @@
 #include "driver/uart.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "control_system.h"
+
+/* So thu tu cac ban ghi tren the SD tuong ung voi tung event */
+enum {
+    TRACK_UNLOCK_OK       = 1,  /* Mo khoa thanh cong (co san)                   */
+    TRACK_ACCESS_DENIED   = 2,  /* Xac thuc sai / that bai (co san)              */
+    TRACK_DOOR_LOCKED     = 4,  /* Cua da duoc khoa an toan (co san)             */
+    TRACK_SYSTEM_READY    = 7,  /* He thong san sang (co san)                    */
+    TRACK_ENROLL_OK       = 8,  /* Them / xoa / doi mat khau thanh cong (co san) */
+    TRACK_VERIFY_PASSWORD = 9,  /* Vui long nhap mat khau xac thuc (moi)         */
+    TRACK_CHANGE_PASSWORD = 10, /* Vui long nhap mat khau moi (moi)              */
+    TRACK_ADD_RFID        = 11, /* Vui long dua the lai gan (moi)                */
+    TRACK_DELETE_RFID     = 12, /* Vui long dua the can xoa lai gan (moi)        */
+    TRACK_ADD_FINGERPRINT = 13, /* Vui long dat ngon tay len cam bien (moi)      */
+    TRACK_DUPLICATE       = 14, /* Thong tin xac thuc da ton tai (moi)           */
+    TRACK_FP_STEP2        = 15, /* Vui long dat lai ngon tay lan hai (moi)       */
+    TRACK_CARD_NOT_FOUND  = 16, /* The khong ton tai trong he thong (moi)        */
+    TRACK_INVALID_PWD     = 17, /* Mat khau phai co tu bon den tam chu so (moi)  */
+    TRACK_DELETE_RFID_OK  = 18, /* Da xoa the thanh cong (moi)                   */
+};
 
 static const char *TAG = "DFPLAYER";
 #define DFPLAYER_UART UART_NUM_2
 #define BUF_SIZE      256
 
 static bool s_ready = false;
-static SemaphoreHandle_t s_df_mutex = NULL;
 
-static void dfplayer_send_cmd_unlocked(uint8_t cmd, uint16_t param)
+/* ==================== TANG GIAO TIEP TRUYEN THONG (UART2) ==================== */
+
+static void dfplayer_send_cmd(uint8_t cmd, uint16_t param)
 {
+    if (!s_ready) return;
+
     uint8_t packet[10] = {
         0x7EU, 0xFFU, 0x06U, cmd, 0x00U,
         (uint8_t)(param >> 8U), (uint8_t)(param & 0xFFU),
@@ -29,22 +51,14 @@ static void dfplayer_send_cmd_unlocked(uint8_t cmd, uint16_t param)
     packet[8] = (uint8_t)(checksum & 0xFFU);
 
     uart_write_bytes(DFPLAYER_UART, packet, sizeof(packet));
-    vTaskDelay(pdMS_TO_TICKS(100)); /* Tránh mất lệnh khi gửi liên tiếp trên các bản clone */
+    vTaskDelay(pdMS_TO_TICKS(100)); // Tranh mat lenh khi gui lien tiep tren cac ban clone DFPlayer
 }
 
-static void dfplayer_send_cmd(uint8_t cmd, uint16_t param)
-{
-    if (!s_ready) return;
-    if (s_df_mutex) xSemaphoreTake(s_df_mutex, portMAX_DELAY);
-    dfplayer_send_cmd_unlocked(cmd, param);
-    if (s_df_mutex) xSemaphoreGive(s_df_mutex);
-}
+/* ==================== TANG HAM CHUC NANG HE THONG ==================== */
 
 esp_err_t dfplayer_init(gpio_num_t rx_pin, gpio_num_t tx_pin)
 {
-    if (!s_df_mutex) {
-        s_df_mutex = xSemaphoreCreateMutex();
-    }
+    s_ready = false;
 
     const uart_config_t uart_config = {
         .baud_rate = 9600,
@@ -54,32 +68,20 @@ esp_err_t dfplayer_init(gpio_num_t rx_pin, gpio_num_t tx_pin)
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
         .source_clk = UART_SCLK_DEFAULT,
     };
-
     esp_err_t err = uart_driver_install(DFPLAYER_UART, BUF_SIZE, 0, 0, NULL, 0);
     if (err != ESP_OK) return err;
 
     err = uart_param_config(DFPLAYER_UART, &uart_config);
     if (err != ESP_OK) return err;
 
-    /* Đúng chân theo tham số truyền vào: ESP32 TX=tx_pin (IO5) -> U3.RX, ESP32 RX=rx_pin (IO4) <- U3.TX */
     err = uart_set_pin(DFPLAYER_UART, tx_pin, rx_pin, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     if (err != ESP_OK) return err;
 
     s_ready = true;
-    /* Chờ DFPlayer Mini khởi động ổn định nguồn & đọc thẻ MicroSD */
-    vTaskDelay(pdMS_TO_TICKS(1000));
-    dfplayer_send_cmd(0x09U, 0x0002U); /* Chọn nguồn phát: TF/MicroSD */
-    vTaskDelay(pdMS_TO_TICKS(200));
-    dfplayer_set_volume(25);
-
-    const int files = dfplayer_query_file_count();
-    if (files >= 0) {
-        ESP_LOGI(TAG, "DFPlayer Mini initialized on UART2 (RX=GPIO%d, TX=GPIO%d, SD files=%d)",
-                 rx_pin, tx_pin, files);
-    } else {
-        ESP_LOGI(TAG, "DFPlayer Mini initialized on UART2 (RX=GPIO%d, TX=GPIO%d, no SD query reply)",
-                 rx_pin, tx_pin);
-    }
+    vTaskDelay(pdMS_TO_TICKS(1000)); // Cho DFPlayer khoi dong va doc the TF/MicroSD
+    dfplayer_send_cmd(0x09U, 0x0002U); // Chon nguon phat: the TF/SD
+    dfplayer_set_volume(30);
+    ESP_LOGI(TAG, "DFPlayer initialized on UART2 (RX=%d, TX=%d)", rx_pin, tx_pin);
     return ESP_OK;
 }
 
@@ -97,41 +99,19 @@ void dfplayer_set_volume(uint8_t volume)
 void dfplayer_play_mp3(uint16_t track_number)
 {
     if (track_number == 0U) return;
-    /* CMD 0x12: Phát file theo số thứ tự trong thư mục /mp3/0001.mp3..9999.mp3 */
-    dfplayer_send_cmd(0x12U, track_number);
+    dfplayer_send_cmd(0x12U, track_number); // /mp3/0001.mp3..9999.mp3
 }
 
 void dfplayer_play_track(uint16_t track_number)
 {
     if (track_number == 0U) return;
-    /* CMD 0x03: Phát bài theo thứ tự file trên thẻ SD */
     dfplayer_send_cmd(0x03U, track_number);
 }
 
 void dfplayer_play_folder(uint8_t folder, uint8_t track)
 {
     if (folder == 0U || track == 0U) return;
-    dfplayer_send_cmd(0x0FU, (uint16_t)(((uint16_t)folder << 8U) | track));
-}
-
-void dfplayer_next(void)
-{
-    dfplayer_send_cmd(0x01U, 0x0000U);
-}
-
-void dfplayer_prev(void)
-{
-    dfplayer_send_cmd(0x02U, 0x0000U);
-}
-
-void dfplayer_pause(void)
-{
-    dfplayer_send_cmd(0x0EU, 0x0000U);
-}
-
-void dfplayer_resume(void)
-{
-    dfplayer_send_cmd(0x0DU, 0x0000U);
+    dfplayer_send_cmd(0x0FU, (uint16_t)(((uint16_t)folder << 8U) | track)); // /01/001.mp3
 }
 
 void dfplayer_stop(void)
@@ -139,21 +119,88 @@ void dfplayer_stop(void)
     dfplayer_send_cmd(0x16U, 0x0000U);
 }
 
-int dfplayer_query_file_count(void)
+void dfplayer_task(void *arg)
 {
-    if (!s_ready) return -1;
-    int result = -1;
-    if (s_df_mutex) xSemaphoreTake(s_df_mutex, portMAX_DELAY);
-    uart_flush_input(DFPLAYER_UART);
-    dfplayer_send_cmd_unlocked(0x48U, 0x0000U);
-    uint8_t rx[32];
-    int n = uart_read_bytes(DFPLAYER_UART, rx, sizeof(rx), pdMS_TO_TICKS(500));
-    for (int i = 0; i + 10 <= n; i++) {
-        if (rx[i] == 0x7EU && rx[i + 3] == 0x48U && rx[i + 9] == 0xEFU) {
-            result = (int)(((uint16_t)rx[i + 5] << 8U) | rx[i + 6]);
+    (void)arg;
+    system_event_t evt;
+    dfplayer_set_volume(30);
+
+    while (1)
+    {
+        if (xQueueReceive(dfplayer_queue, &evt, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        if (!dfplayer_is_ready()) {
+            continue;
+        }
+
+        switch (evt) {
+        case SYSTEM_READY_EVENT:
+            dfplayer_play_track(TRACK_SYSTEM_READY);
+            break;
+
+        case DOOR_LOCKED_EVENT:
+            dfplayer_play_track(TRACK_DOOR_LOCKED);
+            break;
+
+        case VERIFY_PASSWORD_EVENT:
+            dfplayer_play_track(TRACK_VERIFY_PASSWORD);
+            break;
+
+        case VERIFY_DONE_EVENT:
+        case RFID_EVENT:
+        case FINGERPRINT_EVENT:
+            dfplayer_play_track(TRACK_UNLOCK_OK);
+            break;
+
+        case VERIFY_FAIL_EVENT:
+            dfplayer_play_track(TRACK_ACCESS_DENIED);
+            break;
+
+        case DUPLICATE_EVENT:
+            dfplayer_play_track(TRACK_DUPLICATE);
+            break;
+
+        case FINGERPRINT_STEP2_EVENT:
+            dfplayer_play_track(TRACK_FP_STEP2);
+            break;
+
+        case CARD_NOT_FOUND_EVENT:
+            dfplayer_play_track(TRACK_CARD_NOT_FOUND);
+            break;
+
+        case INVALID_PASSWORD_EVENT:
+            dfplayer_play_track(TRACK_INVALID_PWD);
+            break;
+
+        case CHANGE_PASSWORD_EVENT:
+            dfplayer_play_track(TRACK_CHANGE_PASSWORD);
+            break;
+
+        case ADD_RFID_EVENT:
+            dfplayer_play_track(TRACK_ADD_RFID);
+            break;
+
+        case DELETE_RFID_EVENT:
+            dfplayer_play_track(TRACK_DELETE_RFID);
+            break;
+
+        case ADD_FINGERPRINT_EVENT:
+            dfplayer_play_track(TRACK_ADD_FINGERPRINT);
+            break;
+
+        case ADD_RFID_DONE_EVENT:
+        case FINGERPRINT_DONE_EVENT:
+        case CHANGE_PASSWORD_DONE_EVENT:
+            dfplayer_play_track(TRACK_ENROLL_OK);
+            break;
+
+        case DELETE_RFID_DONE_EVENT:
+            dfplayer_play_track(TRACK_DELETE_RFID_OK);
+            break;
+
+        default:
             break;
         }
     }
-    if (s_df_mutex) xSemaphoreGive(s_df_mutex);
-    return result;
 }
