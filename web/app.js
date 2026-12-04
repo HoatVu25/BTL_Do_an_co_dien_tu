@@ -1061,44 +1061,9 @@ function bindEvents() {
         return sendCmd({ action: "SAVE_CONFIG", config: nextSecurity });
     }
 
-    function pushAudioConfig() {
-        const nextAudio = {
-            audioEnabled: document.getElementById("settingAudioEnabled").checked,
-            audioVolume: Math.max(0, Math.min(30, parseInt(document.getElementById("settingVolume").value, 10) || 0))
-        };
-        state.config = { ...state.config, ...nextAudio };
-        state.audioHoldUntilMs = Date.now() + 5000;
-        renderKpisAndHealth();
-        return sendCmd({ action: "SAVE_CONFIG", config: nextAudio });
-    }
-
     document.getElementById("formSettings").addEventListener("submit", (e) => {
         e.preventDefault();
         if (pushSecurityConfig()) showToast("Đã lưu cấu hình bảo mật");
-    });
-
-    document.getElementById("settingAudioEnabled").addEventListener("change", () => {
-        if (pushAudioConfig()) {
-            showToast(state.config.audioEnabled ? "Đã bật âm thanh thông báo" : "Đã tắt âm thanh thông báo");
-        }
-    });
-
-    document.getElementById("settingVolume").addEventListener("input", (e) => {
-        state.audioHoldUntilMs = Date.now() + 3000;
-        document.getElementById("volumeReadout").textContent = `${e.target.value} / 30`;
-    });
-
-    document.getElementById("settingVolume").addEventListener("change", () => {
-        if (pushAudioConfig()) showToast(`Đã chỉnh âm lượng: ${state.config.audioVolume}/30`);
-    });
-
-    document.querySelectorAll("[data-track]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            const track = parseInt(btn.dataset.track, 10);
-            if (sendCmd({ action: "PLAY_TRACK", track })) {
-                showToast(`Đang phát: ${btn.textContent.trim()}`);
-            }
-        });
     });
 
     document.getElementById("wifiSsidInput").addEventListener("input", () => {
