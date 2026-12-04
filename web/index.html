@@ -264,7 +264,7 @@
             <div class="split-grid">
                 <article class="glass-card">
                     <div class="card-head">
-                        <h2>Quản lý vân tay</h2>
+                        <h2>Quản lý vân tay (AS608)</h2>
                     </div>
 
                     <form id="formAddFingerprint" class="form-stack">
@@ -279,9 +279,10 @@
                             </div>
                         </div>
 
-                        <div id="fpEnrollBox" class="enroll-status" hidden role="status" aria-live="polite">
-                            <span class="spinner" aria-hidden="true"></span>
-                            <span id="fpEnrollText">Đang chờ đặt ngón tay lên cảm biến...</span>
+                        <div id="fpJobBox" class="enroll-status" hidden role="status" aria-live="polite">
+                            <span id="fpJobSpinner" class="spinner" aria-hidden="true"></span>
+                            <span id="fpJobText" style="flex:1">Đang chờ ESP32...</span>
+                            <button id="btnCancelFpJob" class="btn btn-danger-soft btn-sm" type="button">Hủy</button>
                         </div>
 
                         <button id="btnEnrollFp" class="btn btn-primary" type="submit">
@@ -296,33 +297,43 @@
 
                 <article class="glass-card">
                     <div class="card-head">
-                        <h2>Quản lý thẻ từ RFID</h2>
+                        <h2>Quản lý thẻ từ RFID (RC522)</h2>
                     </div>
 
-                    <form id="formAddRfid" class="form-stack">
+                    <form id="formScanAddRfid" class="form-stack">
                         <div class="field">
-                            <label for="rfidUidInput">Mã thẻ (UID)</label>
-                            <div class="input-with-btn">
-                                <input id="rfidUidInput" class="input mono" type="text" placeholder="VD: A3:4F:8B:12" required>
-                                <button id="btnScanRfidLearn" class="btn btn-outline" type="button">Quét thẻ</button>
-                            </div>
+                            <label for="rfidScanNameInput">Tên chủ thẻ (tùy chọn)</label>
+                            <input id="rfidScanNameInput" class="input" type="text" maxlength="32" placeholder="VD: Thẻ cửa chính (bỏ trống sẽ tự đặt tên)">
                         </div>
 
-                        <div id="rfidLearnBox" class="enroll-status" hidden role="status" aria-live="polite">
-                            <span class="spinner" aria-hidden="true"></span>
-                            <span id="rfidLearnText">Đang chờ ESP32 vào chế độ học thẻ...</span>
+                        <div id="rfidJobBox" class="enroll-status" hidden role="status" aria-live="polite">
+                            <span id="rfidJobSpinner" class="spinner" aria-hidden="true"></span>
+                            <span id="rfidJobText" style="flex:1">Đang chờ quẹt thẻ trên đầu đọc RC522...</span>
+                            <button id="btnCancelRfidJob" class="btn btn-danger-soft btn-sm" type="button">Hủy</button>
                         </div>
 
-                        <div class="field">
-                            <label for="rfidNameInput">Tên chủ thẻ</label>
-                            <input id="rfidNameInput" class="input" type="text" maxlength="32" placeholder="VD: Thẻ thành viên" required>
-                        </div>
-
-                        <button class="btn btn-primary" type="submit">
+                        <button id="btnScanAddRfid" class="btn btn-primary" type="submit">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
-                            <span>Lưu thẻ RFID</span>
+                            <span>Quét &amp; Thêm thẻ RFID</span>
                         </button>
                     </form>
+
+                    <details style="margin-top:12px">
+                        <summary style="cursor:pointer;font-size:.86rem;opacity:.8">Hoặc nhập mã UID thủ công</summary>
+                        <form id="formManualRfid" class="form-stack" style="margin-top:10px">
+                            <div class="form-row-2">
+                                <div class="field">
+                                    <label for="rfidManualUidInput">Mã thẻ (UID)</label>
+                                    <input id="rfidManualUidInput" class="input mono" type="text" placeholder="VD: DB:14:62:77" required>
+                                </div>
+                                <div class="field">
+                                    <label for="rfidManualNameInput">Tên chủ thẻ</label>
+                                    <input id="rfidManualNameInput" class="input" type="text" maxlength="32" placeholder="VD: Thẻ dự phòng" required>
+                                </div>
+                            </div>
+                            <button class="btn btn-outline btn-sm" type="submit">Lưu mã UID thủ công</button>
+                        </form>
+                    </details>
 
                     <div class="list-divider"></div>
                     <div id="rfidListContainer" class="entity-list"></div>

@@ -29,11 +29,8 @@ const state = {
     fbInitialized: false,
     firebaseUrl: "",
     firebaseAuth: "",
-    lastRfidTs: 0,
-    lastEnrollTs: 0,
-    rfidLearnActive: false,
-    rfidLearnPending: false,
-    fpEnrollActive: false,
+    fpJob:   { reqId: 0, active: false, phase: "", message: "", ok: true, timer: null, hideTimer: null },
+    rfidJob: { reqId: 0, active: false, phase: "", message: "", ok: true, timer: null, hideTimer: null },
     settingsDirty: false,
     wifiDirty: false,
     firebaseDirty: false,
@@ -217,9 +214,6 @@ function handleLocalWsMessage(msg) {
         state.dualActive = Boolean(msg.dualActive);
         state.dualPrompt = msg.dualPrompt || "";
         state.dualRemainingMs = Number(msg.dualRemainingMs || 0);
-        state.rfidLearnActive = Boolean(msg.rfidLearnActive);
-        if (state.rfidLearnActive) state.rfidLearnPending = false;
-        state.fpEnrollActive = Boolean(msg.fpEnrollActive);
         if (typeof msg.lcd1 === "string") state.lcd1 = msg.lcd1;
         if (typeof msg.lcd2 === "string") state.lcd2 = msg.lcd2;
 
@@ -241,14 +235,10 @@ function handleLocalWsMessage(msg) {
         if (typeof msg.lcd2 === "string") state.lcd2 = msg.lcd2;
         showToast(msg.valid ? `Mở khóa thành công (${msg.method})` : `Từ chối truy cập (${msg.method})`);
         renderAll();
-    } else if (msg.type === "RFID_SCANNED_LEARN") {
-        state.rfidLearnActive = false;
-        state.rfidLearnPending = false;
-        document.getElementById("rfidUidInput").value = msg.uid || "";
-        renderRfidLearnStatus();
-        showToast(`Đã đọc mã thẻ: ${msg.uid} — Nhập tên rồi bấm Lưu thẻ!`);
-    } else if (msg.type === "FP_ENROLL_STATUS") {
-        showEnrollProgress(msg.message, msg.done, msg.ok);
+    } else if (msg.type === "RFID_JOB_STATUS") {
+        updateRfidJobFromServer(msg);
+    } else if (msg.type === "FP_JOB_STATUS") {
+        updateFpJobFromServer(msg);
     }
 }
 
@@ -304,32 +294,17 @@ function applyFirebaseSnapshot(data) {
         state.dualActive = Boolean(st.dualActive);
         state.dualPrompt = st.dualPrompt || "";
         state.dualRemainingMs = Number(st.dualRemainingMs || 0);
-        state.rfidLearnActive = Boolean(st.rfidLearnActive);
-        if (state.rfidLearnActive) state.rfidLearnPending = false;
-        state.fpEnrollActive = Boolean(st.fpEnrollActive);
         if (typeof st.lcd1 === "string") state.lcd1 = st.lcd1;
         if (typeof st.lcd2 === "string") state.lcd2 = st.lcd2;
         if (st.hw) state.hw = { ...state.hw, ...st.hw };
     }
 
-    const isInitialLoad = !state.fbInitialized;
-    state.fbInitialized = true;
-
-    if (data.rfidLearned && data.rfidLearned.ts && data.rfidLearned.ts !== state.lastRfidTs) {
-        state.lastRfidTs = data.rfidLearned.ts;
-        if (!isInitialLoad && data.rfidLearned.uid) {
-            state.rfidLearnActive = false;
-            state.rfidLearnPending = false;
-            document.getElementById("rfidUidInput").value = data.rfidLearned.uid;
-            showToast(`Đã đọc mã thẻ: ${data.rfidLearned.uid} — Nhập tên rồi bấm Lưu thẻ!`);
-        }
+    if (data.fpJob && state.fpJob.reqId > 0 && Number(data.fpJob.reqId) === state.fpJob.reqId) {
+        updateFpJobFromServer(data.fpJob);
     }
 
-    if (data.enrollStatus && data.enrollStatus.ts && data.enrollStatus.ts !== state.lastEnrollTs) {
-        state.lastEnrollTs = data.enrollStatus.ts;
-        if (!isInitialLoad && data.enrollStatus.message) {
-            showEnrollProgress(data.enrollStatus.message, Boolean(data.enrollStatus.done), Boolean(data.enrollStatus.ok));
-        }
+    if (data.rfidJob && state.rfidJob.reqId > 0 && Number(data.rfidJob.reqId) === state.rfidJob.reqId) {
+        updateRfidJobFromServer(data.rfidJob);
     }
 
     setConnectionUi(true, state.deviceOnline ? "Cloud trực tuyến" : "Cloud (Thiết bị ngoại tuyến)");
@@ -395,7 +370,8 @@ async function sendFirebaseCommand(payload) {
         return false;
     }
     try {
-        const body = JSON.stringify({ id: Date.now(), ...payload });
+        const cmdId = Date.now();
+        const body = JSON.stringify({ ...payload, cmdId });
         const res = await fetch(url, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -428,36 +404,108 @@ function sendCmd(payload) {
     return false;
 }
 
-function renderRfidLearnStatus() {
-    const box = document.getElementById("rfidLearnBox");
-    const txt = document.getElementById("rfidLearnText");
-    const btn = document.getElementById("btnScanRfidLearn");
-    if (!box || !txt || !btn) return;
+/* ===================== Clean Job UI: Fingerprint & RFID ===================== */
+function renderJobBoxes() {
+    const fpBox = document.getElementById("fpJobBox");
+    const fpSpn = document.getElementById("fpJobSpinner");
+    const fpTxt = document.getElementById("fpJobText");
+    const fpBtn = document.getElementById("btnEnrollFp");
+    const fpCancel = document.getElementById("btnCancelFpJob");
+    if (fpBox && fpTxt && fpBtn) {
+        if (state.fpJob.message) {
+            fpBox.hidden = false;
+            fpTxt.textContent = state.fpJob.message;
+            if (fpSpn) fpSpn.hidden = !state.fpJob.active;
+            if (fpCancel) fpCancel.hidden = !state.fpJob.active;
+        } else {
+            fpBox.hidden = true;
+        }
+        fpBtn.disabled = state.fpJob.active;
+    }
 
-    if (state.rfidLearnActive) {
-        box.hidden = false;
-        txt.textContent = "ESP32 đã sẵn sàng — Hãy đưa thẻ RFID vào gần đầu đọc ngay!";
-        btn.textContent = "Hủy quét";
-    } else if (state.rfidLearnPending) {
-        box.hidden = false;
-        txt.textContent = "Đang gửi lệnh tới ESP32 — Vui lòng CHỜ báo sẵn sàng rồi mới đưa thẻ vào...";
-        btn.textContent = "Đang chờ...";
-    } else {
-        box.hidden = true;
-        btn.textContent = "Quét thẻ";
+    const rBox = document.getElementById("rfidJobBox");
+    const rSpn = document.getElementById("rfidJobSpinner");
+    const rTxt = document.getElementById("rfidJobText");
+    const rBtn = document.getElementById("btnScanAddRfid");
+    const rCancel = document.getElementById("btnCancelRfidJob");
+    if (rBox && rTxt && rBtn) {
+        if (state.rfidJob.message) {
+            rBox.hidden = false;
+            rTxt.textContent = state.rfidJob.message;
+            if (rSpn) rSpn.hidden = !state.rfidJob.active;
+            if (rCancel) rCancel.hidden = !state.rfidJob.active;
+        } else {
+            rBox.hidden = true;
+        }
+        rBtn.disabled = state.rfidJob.active;
     }
 }
 
-function showEnrollProgress(message, done, ok) {
-    const box = document.getElementById("fpEnrollBox");
-    const txt = document.getElementById("fpEnrollText");
-    box.hidden = false;
-    txt.textContent = message || "";
-    if (done) {
-        if (ok) document.getElementById("fpNameInput").value = "";
-        setTimeout(() => { box.hidden = true; }, 3200);
-        showToast(message || "Hoàn tất đăng ký vân tay");
+function resetJobWatchdog(job, label, ms = 25000) {
+    clearTimeout(job.timer);
+    job.timer = setTimeout(() => {
+        if (!job.active) return;
+        job.active = false;
+        job.ok = false;
+        job.message = `${label}: Hết thời gian chờ phản hồi từ ESP32-S3!`;
+        showToast(job.message);
+        renderJobBoxes();
+        clearTimeout(job.hideTimer);
+        job.hideTimer = setTimeout(() => {
+            if (!job.active) { job.message = ""; renderJobBoxes(); }
+        }, 4500);
+    }, ms);
+}
+
+function updateFpJobFromServer(srv) {
+    const job = state.fpJob;
+    if (!job.active && srv.done && job.phase === srv.phase && job.message === srv.message) return;
+    clearTimeout(job.hideTimer);
+    job.phase = srv.phase || "";
+    job.message = srv.message || "";
+    job.ok = Boolean(srv.ok);
+    if (srv.done) {
+        clearTimeout(job.timer);
+        job.active = false;
+        if (job.ok) {
+            const nameEl = document.getElementById("fpNameInput");
+            if (nameEl) nameEl.value = "";
+            state.fpIdDirty = false;
+        }
+        showToast(job.message || "Hoàn tất đăng ký vân tay");
+        job.hideTimer = setTimeout(() => {
+            if (!job.active) { job.message = ""; renderJobBoxes(); }
+        }, 4500);
+    } else {
+        job.active = true;
+        resetJobWatchdog(job, "Đăng ký vân tay", 25000);
     }
+    renderJobBoxes();
+}
+
+function updateRfidJobFromServer(srv) {
+    const job = state.rfidJob;
+    if (!job.active && srv.done && job.phase === srv.phase && job.message === srv.message) return;
+    clearTimeout(job.hideTimer);
+    job.phase = srv.phase || "";
+    job.message = srv.message || "";
+    job.ok = Boolean(srv.ok);
+    if (srv.done) {
+        clearTimeout(job.timer);
+        job.active = false;
+        if (job.ok) {
+            const nameEl = document.getElementById("rfidScanNameInput");
+            if (nameEl) nameEl.value = "";
+        }
+        showToast(job.message || "Hoàn tất thêm thẻ RFID");
+        job.hideTimer = setTimeout(() => {
+            if (!job.active) { job.message = ""; renderJobBoxes(); }
+        }, 4500);
+    } else {
+        job.active = true;
+        resetJobWatchdog(job, "Quét thẻ RFID", 25000);
+    }
+    renderJobBoxes();
 }
 
 /* ===================== Countdown Ticker ===================== */
@@ -671,7 +719,7 @@ function renderUsers() {
     while (usedIds.has(nextId) && nextId < 162) nextId++;
     const idInput = document.getElementById("fpIdInput");
     if (!state.fpIdDirty && document.activeElement !== idInput) idInput.value = String(nextId);
-    renderRfidLearnStatus();
+    renderJobBoxes();
 }
 
 function mergeIncomingConfig(incoming) {
@@ -874,62 +922,87 @@ function bindEvents() {
 
     document.getElementById("formAddFingerprint").addEventListener("submit", (e) => {
         e.preventDefault();
-        const id = parseInt(document.getElementById("fpIdInput").value, 10);
+        if (state.fpJob.active) return;
+        const fpId = parseInt(document.getElementById("fpIdInput").value, 10) || 0;
         const name = document.getElementById("fpNameInput").value.trim();
-        if (!id || id < 1 || id > 162 || !name) return;
-        if (state.fingerprints.some((f) => Number(f.id) === id)) {
-            showToast(`ID vân tay #${id} đã tồn tại`);
+        if (!name || fpId < 0 || fpId > 162) return;
+        if (fpId > 0 && state.fingerprints.some((f) => Number(f.id) === fpId)) {
+            showToast(`ID vân tay #${fpId} đã tồn tại — hãy chọn ID khác`);
             return;
         }
-        if (sendCmd({ action: "ENROLL_FP", id, name })) {
-            state.fpIdDirty = false;
-            const waitMsg = state.transport === "cloud"
-                ? "Đang gửi lệnh tới ESP32 — Vui lòng CHỜ báo 'Bước 1/2' (hoặc nhìn LCD) rồi mới đặt ngón tay..."
-                : "Đang kích hoạt cảm biến AS608, vui lòng đặt ngón tay lên cảm biến...";
-            showEnrollProgress(waitMsg, false);
+        const reqId = Date.now();
+        if (sendCmd({ action: "ENROLL_FP", reqId, fpId, name })) {
+            clearTimeout(state.fpJob.hideTimer);
+            state.fpJob.reqId = reqId;
+            state.fpJob.active = true;
+            state.fpJob.phase = "sending";
+            state.fpJob.message = "Đang gửi lệnh đăng ký vân tay tới ESP32-S3...";
+            state.fpJob.ok = true;
+            resetJobWatchdog(state.fpJob, "Đăng ký vân tay", 25000);
+            renderJobBoxes();
         }
+    });
+
+    document.getElementById("btnCancelFpJob").addEventListener("click", () => {
+        clearTimeout(state.fpJob.timer);
+        clearTimeout(state.fpJob.hideTimer);
+        state.fpJob.active = false;
+        state.fpJob.message = "";
+        sendCmd({ action: "CANCEL_JOB" });
+        renderJobBoxes();
+        showToast("Đã gửi lệnh hủy đăng ký vân tay");
     });
 
     document.getElementById("fpListContainer").addEventListener("click", async (e) => {
         const btn = e.target.closest("[data-del-fp]");
         if (!btn) return;
-        const id = parseInt(btn.dataset.delFp, 10);
-        const ok = await askConfirm(`Xóa vân tay ID #${id}?`, "Mẫu vân tay này sẽ bị xóa khỏi thiết bị.");
+        const fpId = parseInt(btn.dataset.delFp, 10);
+        const ok = await askConfirm(`Xóa vân tay ID #${fpId}?`, "Mẫu vân tay này sẽ bị xóa khỏi cảm biến AS608 và danh sách.");
         if (!ok) return;
-        sendCmd({ action: "DELETE_FP", id });
+        sendCmd({ action: "DELETE_FP", fpId });
+        showToast(`Đã gửi lệnh xóa vân tay ID #${fpId}`);
     });
 
-    document.getElementById("btnScanRfidLearn").addEventListener("click", () => {
-        if (state.rfidLearnActive || state.rfidLearnPending) {
-            state.rfidLearnActive = false;
-            state.rfidLearnPending = false;
-            sendCmd({ action: "CANCEL_LEARN" });
-            renderRfidLearnStatus();
-            showToast("Đã hủy chế độ học thẻ RFID");
-            return;
-        }
-        if (sendCmd({ action: "START_RFID_LEARN" })) {
-            state.rfidLearnPending = true;
-            renderRfidLearnStatus();
-            showToast(state.transport === "cloud"
-                ? "Đang gửi lệnh học thẻ tới ESP32 — Chờ báo sẵn sàng rồi quét thẻ..."
-                : "Hãy đưa thẻ từ vào gần đầu đọc...");
-        }
-    });
-
-    document.getElementById("formAddRfid").addEventListener("submit", (e) => {
+    document.getElementById("formScanAddRfid").addEventListener("submit", (e) => {
         e.preventDefault();
-        const uid = document.getElementById("rfidUidInput").value.trim().toUpperCase();
-        const name = document.getElementById("rfidNameInput").value.trim();
+        if (state.rfidJob.active) return;
+        const name = document.getElementById("rfidScanNameInput").value.trim();
+        const reqId = Date.now();
+        if (sendCmd({ action: "SCAN_ADD_RFID", reqId, name })) {
+            clearTimeout(state.rfidJob.hideTimer);
+            state.rfidJob.reqId = reqId;
+            state.rfidJob.active = true;
+            state.rfidJob.phase = "sending";
+            state.rfidJob.message = "Đang kích hoạt đầu đọc RC522 — chờ 1s rồi đưa thẻ lại gần...";
+            state.rfidJob.ok = true;
+            resetJobWatchdog(state.rfidJob, "Quét thẻ RFID", 25000);
+            renderJobBoxes();
+        }
+    });
+
+    document.getElementById("btnCancelRfidJob").addEventListener("click", () => {
+        clearTimeout(state.rfidJob.timer);
+        clearTimeout(state.rfidJob.hideTimer);
+        state.rfidJob.active = false;
+        state.rfidJob.message = "";
+        sendCmd({ action: "CANCEL_JOB" });
+        renderJobBoxes();
+        showToast("Đã gửi lệnh hủy quét thẻ RFID");
+    });
+
+    document.getElementById("formManualRfid").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const uid = document.getElementById("rfidManualUidInput").value.trim().toUpperCase();
+        const name = document.getElementById("rfidManualNameInput").value.trim();
         if (!uid || !name) return;
         if (state.rfidCards.some((c) => c.uid === uid)) {
             showToast(`Thẻ ${uid} đã có trong danh sách`);
             return;
         }
         if (sendCmd({ action: "ADD_RFID", uid, name })) {
-            document.getElementById("rfidUidInput").value = "";
-            document.getElementById("rfidNameInput").value = "";
-            showToast(`Đã lưu thẻ cho ${name}`);
+            document.getElementById("rfidManualUidInput").value = "";
+            document.getElementById("rfidManualNameInput").value = "";
+            showToast(`Đã gửi lệnh lưu thẻ ${uid}`);
         }
     });
 
@@ -940,6 +1013,7 @@ function bindEvents() {
         const ok = await askConfirm(`Xóa thẻ RFID ${uid}?`, "Thẻ này sẽ không còn mở được khóa nữa.");
         if (!ok) return;
         sendCmd({ action: "DELETE_RFID", uid });
+        showToast(`Đã gửi lệnh xóa thẻ ${uid}`);
     });
 
     document.getElementById("btnTogglePin").addEventListener("click", () => {
