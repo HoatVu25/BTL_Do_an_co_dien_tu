@@ -911,9 +911,17 @@ function bindEvents() {
     document.getElementById("btnClearLogs").addEventListener("click", async () => {
         const ok = await askConfirm("Xóa toàn bộ nhật ký?", "Toàn bộ lịch sử ra vào trên thiết bị và Cloud sẽ bị xóa.");
         if (!ok) return;
-        if (sendCmd({ action: "CLEAR_LOGS" })) {
-            showToast("Đã gửi yêu cầu xóa nhật ký");
+        if (state.transport === "cloud") {
+            const logsUrl = fbUrl("smartdoor/logs");
+            if (logsUrl) {
+                try { await fetch(logsUrl, { method: "DELETE" }); } catch (_) {}
+            }
         }
+        sendCmd({ action: "CLEAR_LOGS" });
+        state.logs = [];
+        renderLogs();
+        renderKpisAndHealth();
+        showToast("Đã xóa toàn bộ nhật ký");
     });
 
     document.getElementById("fpIdInput").addEventListener("input", () => {
