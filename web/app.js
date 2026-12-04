@@ -36,7 +36,6 @@ const state = {
     firebaseDirty: false,
     fpIdDirty: false,
     configHoldUntilMs: 0,
-    audioHoldUntilMs: 0,
     doorUnlocked: false,
     unlockRemainingMs: 0,
     unlockTotalMs: 3000,
@@ -55,8 +54,6 @@ const state = {
         pinCode: "123456",
         unlockDurationSec: 3,
         maxWrongAttempts: 5,
-        audioEnabled: true,
-        audioVolume: 25,
         wifiSsid: "",
         firebaseUrl: ""
     },
@@ -726,7 +723,6 @@ function mergeIncomingConfig(incoming) {
     if (!incoming || typeof incoming !== "object") return;
     const now = Date.now();
     const holdSecurity = now < state.configHoldUntilMs;
-    const holdAudio = now < state.audioHoldUntilMs;
 
     if (!holdSecurity) {
         if (typeof incoming.securityMode === "number") state.config.securityMode = incoming.securityMode;
@@ -745,16 +741,6 @@ function mergeIncomingConfig(incoming) {
         state.configHoldUntilMs = 0;
     }
 
-    if (!holdAudio) {
-        if (typeof incoming.audioEnabled === "boolean") state.config.audioEnabled = incoming.audioEnabled;
-        if (typeof incoming.audioVolume === "number") state.config.audioVolume = incoming.audioVolume;
-    } else if (
-        incoming.audioEnabled === state.config.audioEnabled &&
-        incoming.audioVolume === state.config.audioVolume
-    ) {
-        state.audioHoldUntilMs = 0;
-    }
-
     if (typeof incoming.wifiSsid === "string") state.config.wifiSsid = incoming.wifiSsid;
     if (typeof incoming.firebaseUrl === "string") state.config.firebaseUrl = incoming.firebaseUrl;
 }
@@ -769,9 +755,6 @@ function renderKpisAndHealth() {
     document.getElementById("kpiSecMode").textContent = `Chế độ: ${SEC_MODE_LABELS[state.config.securityMode] || "1 lớp"}`;
     document.getElementById("kpiFpCount").textContent = String(state.fingerprints.length);
     document.getElementById("kpiRfidCount").textContent = String(state.rfidCards.length);
-    document.getElementById("kpiAudioInfo").textContent = state.config.audioEnabled
-        ? `Âm thanh: Bật (${state.config.audioVolume}/30)`
-        : "Âm thanh: Đang tắt tiếng";
 
     document.querySelectorAll("#hwHealthBar .hw-chip").forEach((chip) => {
         const key = chip.dataset.hw;
@@ -790,7 +773,6 @@ function syncSettingsFormFromState(force = false) {
     const activeEl = document.activeElement;
     const now = Date.now();
     const lockSecurityForm = !force && (state.settingsDirty || now < state.configHoldUntilMs);
-    const lockAudioForm = !force && (now < state.audioHoldUntilMs);
 
     if (!lockSecurityForm) {
         const r = document.querySelector(`input[name="securityMode"][value="${state.config.securityMode}"]`);
@@ -807,17 +789,6 @@ function syncSettingsFormFromState(force = false) {
 
         const wrongEl = document.getElementById("settingMaxWrong");
         if (activeEl !== wrongEl) wrongEl.value = state.config.maxWrongAttempts || 5;
-    }
-
-    if (!lockAudioForm) {
-        const audioEl = document.getElementById("settingAudioEnabled");
-        if (audioEl) audioEl.checked = state.config.audioEnabled !== false;
-
-        const volEl = document.getElementById("settingVolume");
-        if (volEl && activeEl !== volEl) {
-            volEl.value = state.config.audioVolume ?? 25;
-            document.getElementById("volumeReadout").textContent = `${state.config.audioVolume ?? 25} / 30`;
-        }
     }
 
     const ssidEl = document.getElementById("wifiSsidInput");
