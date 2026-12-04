@@ -29,8 +29,8 @@ const state = {
     fbInitialized: false,
     firebaseUrl: "",
     firebaseAuth: "",
-    fpJob:   { reqId: 0, active: false, phase: "", message: "", ok: true, timer: null, hideTimer: null },
-    rfidJob: { reqId: 0, active: false, phase: "", message: "", ok: true, timer: null, hideTimer: null },
+    fpJob:   { reqId: 0, active: false, phase: "", message: "", ok: true, timer: null, hideTimer: null, lastKey: "" },
+    rfidJob: { reqId: 0, active: false, phase: "", message: "", ok: true, timer: null, hideTimer: null, lastKey: "" },
     settingsDirty: false,
     wifiDirty: false,
     firebaseDirty: false,
@@ -76,6 +76,22 @@ function esc(str) {
 
 function showToast(_msg) {
     /* Da tat thong bao toast goc duoi ben phai theo yeu cau */
+}
+
+/* Chi ghi DOM khi noi dung thuc su thay doi -> tranh nhay giao dien moi lan poll Firebase */
+function setHtml(el, html) {
+    if (el && el.__html !== html) {
+        el.innerHTML = html;
+        el.__html = html;
+    }
+}
+
+function setText(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+}
+
+function setHidden(el, hidden) {
+    if (el && el.hidden !== hidden) el.hidden = hidden;
 }
 
 function askConfirm(title, message) {
@@ -228,9 +244,9 @@ function handleLocalWsMessage(msg) {
         showToast(msg.valid ? `Mở khóa thành công (${msg.method})` : `Từ chối truy cập (${msg.method})`);
         renderAll();
     } else if (msg.type === "RFID_JOB_STATUS") {
-        updateRfidJobFromServer(msg);
+        if (jobMatches(state.rfidJob, msg)) updateRfidJobFromServer(msg);
     } else if (msg.type === "FP_JOB_STATUS") {
-        updateFpJobFromServer(msg);
+        if (jobMatches(state.fpJob, msg)) updateFpJobFromServer(msg);
     }
 }
 
@@ -304,12 +320,23 @@ function applyFirebaseSnapshot(data) {
     renderAll();
 }
 
+/* Single-flight: SSE + poll 3s co the ban nhieu request song song, phan hoi cu ve sau
+   se ghi de du lieu moi lam thong bao/danh sach nhay qua lai. Chi cho 1 request chay,
+   neu co yeu cau moi trong luc dang chay thi fetch lai 1 lan sau khi xong. */
+let fbFetchInFlight = false;
+let fbFetchQueued = false;
+
 async function fetchFirebaseOnce() {
+    if (fbFetchInFlight) {
+        fbFetchQueued = true;
+        return;
+    }
     const url = fbUrl("smartdoor");
     if (!url) {
         setConnectionUi(false, "Chưa nhập URL Firebase");
         return;
     }
+    fbFetchInFlight = true;
     try {
         const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -319,6 +346,12 @@ async function fetchFirebaseOnce() {
         state.deviceOnline = false;
         setConnectionUi(false, "Lỗi kết nối Firebase");
         renderLockHero();
+    } finally {
+        fbFetchInFlight = false;
+        if (fbFetchQueued) {
+            fbFetchQueued = false;
+            fetchFirebaseOnce();
+        }
     }
 }
 
@@ -405,14 +438,14 @@ function renderJobBoxes() {
     const fpCancel = document.getElementById("btnCancelFpJob");
     if (fpBox && fpTxt && fpBtn) {
         if (state.fpJob.message) {
-            fpBox.hidden = false;
-            fpTxt.textContent = state.fpJob.message;
-            if (fpSpn) fpSpn.hidden = !state.fpJob.active;
-            if (fpCancel) fpCancel.hidden = !state.fpJob.active;
+            setHidden(fpBox, false);
+            setText(fpTxt, state.fpJob.message);
+            setHidden(fpSpn, !state.fpJob.active);
+            setHidden(fpCancel, !state.fpJob.active);
         } else {
-            fpBox.hidden = true;
+            setHidden(fpBox, true);
         }
-        fpBtn.disabled = state.fpJob.active;
+        if (fpBtn.disabled !== state.fpJob.active) fpBtn.disabled = state.fpJob.active;
     }
 
     const rBox = document.getElementById("rfidJobBox");
@@ -422,15 +455,77 @@ function renderJobBoxes() {
     const rCancel = document.getElementById("btnCancelRfidJob");
     if (rBox && rTxt && rBtn) {
         if (state.rfidJob.message) {
-            rBox.hidden = false;
-            rTxt.textContent = state.rfidJob.message;
-            if (rSpn) rSpn.hidden = !state.rfidJob.active;
-            if (rCancel) rCancel.hidden = !state.rfidJob.active;
+            setHidden(rBox, false);
+            setText(rTxt, state.rfidJob.message);
+            setHidden(rSpn, !state.rfidJob.active);
+            setHidden(rCancel, !state.rfidJob.active);
         } else {
-            rBox.hidden = true;
+            setHidden(rBox, true);
         }
-        rBtn.disabled = state.rfidJob.active;
+        if (rBtn.disabled !== state.rfidJob.active) rBtn.disabled = state.rfidJob.active;
     }
+}
+
+/* Chi nhan trang thai cua dung job dang chay (reqId khop). Job da xong/da huy co reqId = 0
+   nen moi ban tin lap lai sau do (WS hoac Firebase) deu bi bo qua -> khong nhay lai. */
+function jobMatches(job, srv) {
+    if (!srv || job.reqId <= 0) return false;
+    if (srv.reqId === undefined || srv.reqId === null) return true;
+    return Number(srv.reqId) === job.reqId;
+}
+
+function jobKey(srv) {
+    return `${srv.phase || ""}|${srv.message || ""}|${srv.done ? 1 : 0}|${srv.ok ? 1 : 0}`;
+}
+
+function startJob(job, reqId, message, label) {
+    clearTimeout(job.hideTimer);
+    job.reqId = reqId;
+    job.active = true;
+    job.phase = "sending";
+    job.message = message;
+    job.ok = true;
+    job.lastKey = "";
+    resetJobWatchdog(job, label, 25000);
+    renderJobBoxes();
+}
+
+function cancelJob(job) {
+    clearTimeout(job.timer);
+    clearTimeout(job.hideTimer);
+    job.reqId = 0;
+    job.active = false;
+    job.message = "";
+    job.lastKey = "";
+    renderJobBoxes();
+}
+
+/* Ap dung trang thai job tu ESP32. Tra ve true neu job vua hoan tat. */
+function applyJobUpdate(job, srv, label) {
+    const key = jobKey(srv);
+    if (!srv.done && key === job.lastKey) {
+        /* Cung trang thai nhu lan truoc -> chi gia han watchdog, khong ve lai */
+        resetJobWatchdog(job, label, 25000);
+        return false;
+    }
+    job.lastKey = key;
+    clearTimeout(job.hideTimer);
+    job.phase = srv.phase || "";
+    job.message = srv.message || job.message;
+    job.ok = Boolean(srv.ok);
+    if (srv.done) {
+        clearTimeout(job.timer);
+        job.active = false;
+        job.reqId = 0; /* Chi hien thi 1 lan duy nhat, khong lap lai khi poll Firebase */
+        job.hideTimer = setTimeout(() => {
+            if (!job.active) { job.message = ""; renderJobBoxes(); }
+        }, 4000);
+    } else {
+        job.active = true;
+        resetJobWatchdog(job, label, 25000);
+    }
+    renderJobBoxes();
+    return Boolean(srv.done);
 }
 
 function resetJobWatchdog(job, label, ms = 25000) {
@@ -451,51 +546,21 @@ function resetJobWatchdog(job, label, ms = 25000) {
 
 function updateFpJobFromServer(srv) {
     const job = state.fpJob;
-    clearTimeout(job.hideTimer);
-    job.phase = srv.phase || "";
-    job.message = srv.message || "";
-    job.ok = Boolean(srv.ok);
-    if (srv.done) {
-        clearTimeout(job.timer);
-        job.active = false;
-        job.reqId = 0; /* Chi hien thi 1 lan duy nhat, khong lap lai khi poll Firebase */
-        if (job.ok) {
-            const nameEl = document.getElementById("fpNameInput");
-            if (nameEl) nameEl.value = "";
-            state.fpIdDirty = false;
-        }
-        job.hideTimer = setTimeout(() => {
-            if (!job.active) { job.message = ""; renderJobBoxes(); }
-        }, 3500);
-    } else {
-        job.active = true;
-        resetJobWatchdog(job, "Đăng ký vân tay", 25000);
+    const finished = applyJobUpdate(job, srv, "Đăng ký vân tay");
+    if (finished && job.ok) {
+        const nameEl = document.getElementById("fpNameInput");
+        if (nameEl) nameEl.value = "";
+        state.fpIdDirty = false;
     }
-    renderJobBoxes();
 }
 
 function updateRfidJobFromServer(srv) {
     const job = state.rfidJob;
-    clearTimeout(job.hideTimer);
-    job.phase = srv.phase || "";
-    job.message = srv.message || "";
-    job.ok = Boolean(srv.ok);
-    if (srv.done) {
-        clearTimeout(job.timer);
-        job.active = false;
-        job.reqId = 0; /* Chi hien thi 1 lan duy nhat, khong lap lai khi poll Firebase */
-        if (job.ok) {
-            const nameEl = document.getElementById("rfidScanNameInput");
-            if (nameEl) nameEl.value = "";
-        }
-        job.hideTimer = setTimeout(() => {
-            if (!job.active) { job.message = ""; renderJobBoxes(); }
-        }, 3500);
-    } else {
-        job.active = true;
-        resetJobWatchdog(job, "Quét thẻ RFID", 25000);
+    const finished = applyJobUpdate(job, srv, "Quét thẻ RFID");
+    if (finished && job.ok) {
+        const nameEl = document.getElementById("rfidScanNameInput");
+        if (nameEl) nameEl.value = "";
     }
-    renderJobBoxes();
 }
 
 /* ===================== Countdown Ticker ===================== */
@@ -544,44 +609,44 @@ function renderLockHero() {
         const ratio = state.lockoutRemainingMs / Math.max(1000, state.lockoutTotalMs);
         orbit.classList.add("is-lockout");
         ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
-        glyph.innerHTML = SVG_ALERT;
+        setHtml(glyph, SVG_ALERT);
         headline.textContent = `TẠM KHÓA (${sec}s)`;
         desc.textContent = "Phát hiện nhập sai quá số lần cho phép";
         btnUnlock.disabled = false;
         btnLock.hidden = true;
         alertBadge.className = "badge badge-rose";
-        alertBadge.innerHTML = `<span class="badge-dot"></span><span>Tạm khóa an ninh (${sec}s)</span>`;
+        setHtml(alertBadge, `<span class="badge-dot"></span><span>Tạm khóa an ninh (${sec}s)</span>`);
     } else if (state.doorUnlocked) {
         const sec = Math.ceil(state.unlockRemainingMs / 1000);
         const ratio = state.unlockRemainingMs / Math.max(1000, state.unlockTotalMs);
         orbit.classList.add("is-unlocked");
         ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
-        glyph.innerHTML = SVG_UNLOCKED;
+        setHtml(glyph, SVG_UNLOCKED);
         headline.textContent = "CHỐT ĐANG MỞ";
         desc.textContent = sec > 0 ? `Tự động khóa lại sau ${sec} giây` : "Chốt khóa đang được mở";
         btnUnlock.disabled = true;
         btnLock.hidden = false;
         alertBadge.className = "badge badge-emerald";
-        alertBadge.innerHTML = `<span class="badge-dot"></span><span>Đang mở khóa</span>`;
+        setHtml(alertBadge, `<span class="badge-dot"></span><span>Đang mở khóa</span>`);
     } else {
         orbit.classList.add("is-locked");
         ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
-        glyph.innerHTML = SVG_LOCKED;
+        setHtml(glyph, SVG_LOCKED);
         headline.textContent = "CHỐT ĐANG KHÓA";
         desc.textContent = "Chốt khóa đang ở trạng thái an toàn";
         btnUnlock.disabled = false;
         btnLock.hidden = true;
         if (!state.connected) {
             alertBadge.className = "badge badge-slate";
-            alertBadge.innerHTML = `<span class="badge-dot"></span><span>Chưa kết nối</span>`;
+            setHtml(alertBadge, `<span class="badge-dot"></span><span>Chưa kết nối</span>`);
         } else if (!state.deviceOnline) {
             alertBadge.className = "badge badge-amber";
-            alertBadge.innerHTML = `<span class="badge-dot"></span><span>Thiết bị ngoại tuyến</span>`;
+            setHtml(alertBadge, `<span class="badge-dot"></span><span>Thiết bị ngoại tuyến</span>`);
         } else {
             alertBadge.className = state.dualActive ? "badge badge-amber" : "badge badge-emerald";
-            alertBadge.innerHTML = state.dualActive
+            setHtml(alertBadge, state.dualActive
                 ? `<span class="badge-dot"></span><span>Đang chờ 2FA bước 2</span>`
-                : `<span class="badge-dot"></span><span>Hệ thống an toàn</span>`;
+                : `<span class="badge-dot"></span><span>Hệ thống an toàn</span>`);
         }
     }
 
@@ -625,18 +690,18 @@ function renderLogs() {
     document.getElementById("logCountBadge").textContent = String(state.logs.length);
 
     if (state.logs.length === 0) {
-        recentBody.innerHTML = `<tr><td colspan="4" class="empty-cell">Chưa có lịch sử ra vào</td></tr>`;
+        setHtml(recentBody, `<tr><td colspan="4" class="empty-cell">Chưa có lịch sử ra vào</td></tr>`);
         document.getElementById("lastEventSummary").textContent = state.connected ? "Hệ thống sẵn sàng" : "Đang chờ kết nối";
         document.getElementById("lastEventTime").textContent = "—";
     } else {
-        recentBody.innerHTML = state.logs.slice(0, 5).map((l) => `
+        setHtml(recentBody, state.logs.slice(0, 5).map((l) => `
             <tr>
                 <td class="mono-muted">${esc(l.time)}</td>
                 <td>${methodBadge(l.method)}</td>
                 <td>${esc(l.user)}</td>
                 <td>${resultBadge(l.valid)}</td>
             </tr>
-        `).join("");
+        `).join(""));
 
         const latest = state.logs[0];
         document.getElementById("lastEventSummary").textContent = `${latest.method}: ${latest.user}`;
@@ -652,9 +717,9 @@ function renderLogs() {
     });
 
     if (filtered.length === 0) {
-        fullBody.innerHTML = `<tr><td colspan="5" class="empty-cell">Không tìm thấy bản ghi phù hợp</td></tr>`;
+        setHtml(fullBody, `<tr><td colspan="5" class="empty-cell">Không tìm thấy bản ghi phù hợp</td></tr>`);
     } else {
-        fullBody.innerHTML = filtered.map((l, idx) => `
+        setHtml(fullBody, filtered.map((l, idx) => `
             <tr>
                 <td class="mono-muted">${idx + 1}</td>
                 <td class="mono-muted">${esc(l.time)}</td>
@@ -662,7 +727,7 @@ function renderLogs() {
                 <td>${esc(l.user)}</td>
                 <td>${resultBadge(l.valid)}</td>
             </tr>
-        `).join("");
+        `).join(""));
     }
 }
 
@@ -671,9 +736,9 @@ function renderUsers() {
     const rfidWrap = document.getElementById("rfidListContainer");
 
     if (state.fingerprints.length === 0) {
-        fpWrap.innerHTML = `<div class="empty-cell">Chưa có vân tay nào được đăng ký</div>`;
+        setHtml(fpWrap, `<div class="empty-cell">Chưa có vân tay nào được đăng ký</div>`);
     } else {
-        fpWrap.innerHTML = state.fingerprints.map((f) => `
+        setHtml(fpWrap, state.fingerprints.map((f) => `
             <div class="entity-item">
                 <div class="entity-meta">
                     <div class="entity-title">
@@ -684,13 +749,13 @@ function renderUsers() {
                 </div>
                 <button class="btn btn-danger-soft btn-sm" type="button" data-del-fp="${esc(f.id)}">Xóa</button>
             </div>
-        `).join("");
+        `).join(""));
     }
 
     if (state.rfidCards.length === 0) {
-        rfidWrap.innerHTML = `<div class="empty-cell">Chưa có thẻ RFID nào được lưu</div>`;
+        setHtml(rfidWrap, `<div class="empty-cell">Chưa có thẻ RFID nào được lưu</div>`);
     } else {
-        rfidWrap.innerHTML = state.rfidCards.map((c) => `
+        setHtml(rfidWrap, state.rfidCards.map((c) => `
             <div class="entity-item">
                 <div class="entity-meta">
                     <div class="entity-title">
@@ -701,7 +766,7 @@ function renderUsers() {
                 </div>
                 <button class="btn btn-danger-soft btn-sm" type="button" data-del-rfid="${esc(c.uid)}">Xóa</button>
             </div>
-        `).join("");
+        `).join(""));
     }
 
     const usedIds = new Set(state.fingerprints.map((f) => Number(f.id)));
@@ -904,24 +969,13 @@ function bindEvents() {
         }
         const reqId = Date.now();
         if (sendCmd({ action: "ENROLL_FP", reqId, fpId, name })) {
-            clearTimeout(state.fpJob.hideTimer);
-            state.fpJob.reqId = reqId;
-            state.fpJob.active = true;
-            state.fpJob.phase = "sending";
-            state.fpJob.message = "Đang gửi lệnh đăng ký vân tay tới ESP32-S3...";
-            state.fpJob.ok = true;
-            resetJobWatchdog(state.fpJob, "Đăng ký vân tay", 25000);
-            renderJobBoxes();
+            startJob(state.fpJob, reqId, "Đang gửi lệnh đăng ký vân tay tới ESP32-S3...", "Đăng ký vân tay");
         }
     });
 
     document.getElementById("btnCancelFpJob").addEventListener("click", () => {
-        clearTimeout(state.fpJob.timer);
-        clearTimeout(state.fpJob.hideTimer);
-        state.fpJob.active = false;
-        state.fpJob.message = "";
+        cancelJob(state.fpJob);
         sendCmd({ action: "CANCEL_JOB" });
-        renderJobBoxes();
         showToast("Đã gửi lệnh hủy đăng ký vân tay");
     });
 
@@ -941,24 +995,13 @@ function bindEvents() {
         const name = document.getElementById("rfidScanNameInput").value.trim();
         const reqId = Date.now();
         if (sendCmd({ action: "SCAN_ADD_RFID", reqId, name })) {
-            clearTimeout(state.rfidJob.hideTimer);
-            state.rfidJob.reqId = reqId;
-            state.rfidJob.active = true;
-            state.rfidJob.phase = "sending";
-            state.rfidJob.message = "Đang kích hoạt đầu đọc RC522 — chờ 1s rồi đưa thẻ lại gần...";
-            state.rfidJob.ok = true;
-            resetJobWatchdog(state.rfidJob, "Quét thẻ RFID", 25000);
-            renderJobBoxes();
+            startJob(state.rfidJob, reqId, "Đang kích hoạt đầu đọc RC522 — chờ 1s rồi đưa thẻ lại gần...", "Quét thẻ RFID");
         }
     });
 
     document.getElementById("btnCancelRfidJob").addEventListener("click", () => {
-        clearTimeout(state.rfidJob.timer);
-        clearTimeout(state.rfidJob.hideTimer);
-        state.rfidJob.active = false;
-        state.rfidJob.message = "";
+        cancelJob(state.rfidJob);
         sendCmd({ action: "CANCEL_JOB" });
-        renderJobBoxes();
         showToast("Đã gửi lệnh hủy quét thẻ RFID");
     });
 
