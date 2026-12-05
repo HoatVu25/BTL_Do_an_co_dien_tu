@@ -1,0 +1,412 @@
+% ============================================================================
+% ChucNang_BanPhim_4x4.tex
+% Bảng tổng hợp chức năng bàn phím ma trận 4x4 - Hệ thống SmartDoor S3
+% Biên dịch bằng XeLaTeX (MiKTeX): xelatex ChucNang_BanPhim_4x4.tex
+% ============================================================================
+\documentclass[a4paper,11pt]{article}
+
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setmonofont[Scale=0.84]{Consolas}
+
+\usepackage[
+  a4paper,
+  left=1.8cm,
+  right=1.8cm,
+  top=1.9cm,
+  bottom=1.5cm,
+  headheight=24pt,
+  headsep=0.35cm,
+  footskip=0.75cm
+]{geometry}
+
+\usepackage{amsmath, amssymb}
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[hypcap=false]{caption}
+\usepackage{tikz}
+\usetikzlibrary{positioning, shapes.geometric, calc, backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[hidelinks, unicode]{hyperref}
+
+% --- Bảng màu đồng bộ với báo cáo Nhóm 13 (VNU-UET) ---
+\definecolor{uetblue}{HTML}{0D3B66}
+\definecolor{uetaccent}{HTML}{1D6FA5}
+\definecolor{softgray}{HTML}{F4F6F9}
+\definecolor{softblue}{HTML}{EBF3FA}
+\definecolor{softgreen}{HTML}{E9F7EF}
+\definecolor{greenborder}{HTML}{1E8449}
+\definecolor{softamber}{HTML}{FEF5E7}
+\definecolor{amberborder}{HTML}{B9770E}
+\definecolor{bordergray}{HTML}{CBD5E1}
+\definecolor{mutedtext}{HTML}{475569}
+\definecolor{lcdbg}{HTML}{0F2A1D}
+\definecolor{lcdtext}{HTML}{86EFAC}
+\definecolor{lcdborder}{HTML}{1E4633}
+
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\baselinestretch}{1.18}
+\sloppy
+
+% --- Tiêu đề mục ---
+\titleformat{\section}
+  {\normalsize\bfseries\sffamily\color{uetblue}}
+  {\thesection.}{0.5em}{}
+  [\vspace{1.5pt}{\color{uetaccent}\titlerule[0.8pt]}]
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+
+% --- Header & Footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\sffamily\color{mutedtext}Đồ án Cơ điện tử --- Nhóm 13 (VNU-UET)}
+\fancyhead[R]{\footnotesize\sffamily\color{mutedtext}Hệ thống cửa bảo mật SmartDoor S3}
+\fancyfoot[L]{\footnotesize\sffamily\color{mutedtext}Tài liệu mô tả chức năng bàn phím ma trận 4$\times$4}
+\fancyfoot[R]{\footnotesize\sffamily\color{mutedtext}Trang \thepage\,/\,2}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{bordergray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{bordergray}\leaders\hrule height \footrulewidth\hfill}}
+
+% --- Kiểu cột bảng ---
+\newcolumntype{C}[1]{>{\centering\arraybackslash}m{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}m{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\renewcommand{\arraystretch}{1.18}
+
+% --- Nút phím (keycap) ---
+\newcommand{\keycap}[2][softgray]{%
+  \tikz[baseline=(k.base)]{%
+    \node[
+      rectangle, rounded corners=2.5pt,
+      draw=uetblue!60, line width=0.6pt,
+      fill=#1,
+      minimum width=1.45em, minimum height=1.35em,
+      inner xsep=3.5pt, inner ysep=1.2pt,
+      font=\ttfamily\bfseries\small\color{uetblue}
+    ] (k) {#2};%
+  }%
+}
+
+% --- Khung mô phỏng LCD 16x2 ---
+\newcommand{\lcdbox}[2]{%
+  \tikz[baseline=(b.center)]{%
+    \node[
+      rectangle, rounded corners=2pt,
+      draw=lcdborder, line width=0.7pt,
+      fill=lcdbg,
+      text=lcdtext,
+      inner xsep=5pt, inner ysep=2.8pt,
+      font=\ttfamily\scriptsize,
+      align=left,
+      text width=3.15cm
+    ] (b) {#1\\#2};%
+  }%
+}
+
+\newcommand{\statecode}[1]{{\ttfamily\footnotesize\color{uetblue}#1}}
+
+% --- Nhãn bảng/hình tiếng Việt ---
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\captionsetup{font={small}, labelfont={bf,color=uetblue}, labelsep=colon, skip=5pt}
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \fancyfoot[L]{\footnotesize\sffamily\color{mutedtext}Tài liệu mô tả chức năng bàn phím ma trận 4$\times$4}
+  \fancyfoot[R]{\footnotesize\sffamily\color{mutedtext}Trang \thepage\,/\,2}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+  \renewcommand{\footrule}{\hbox to\headwidth{\color{bordergray}\leaders\hrule height \footrulewidth\hfill}}
+}
+
+\begin{document}
+\thispagestyle{firstpage}
+
+% ============================================================================
+% BANNER TIÊU ĐỀ
+% ============================================================================
+\begin{tcolorbox}[
+  enhanced,
+  colback=uetblue,
+  colframe=uetblue,
+  arc=5pt,
+  left=16pt, right=16pt, top=13pt, bottom=13pt,
+  boxrule=0pt,
+  borderline south={2.5pt}{0pt}{uetaccent}
+]
+  {\sffamily\footnotesize\color{white!80}ĐẠI HỌC QUỐC GIA HÀ NỘI --- TRƯỜNG ĐẠI HỌC CÔNG NGHỆ (VNU-UET)}\\[3pt]
+  {\sffamily\Large\bfseries\color{white}CHỨC NĂNG BÀN PHÍM MA TRẬN 4$\times$4}\\[3pt]
+  {\normalsize\color{white!90}Hệ thống cửa bảo mật đa phương thức \textbf{SmartDoor S3} (ESP32-S3) --- Nhóm 13}
+\end{tcolorbox}
+
+\vspace{2pt}
+Tài liệu này tổng hợp đầy đủ sơ đồ bố trí phím, kết nối chân GPIO, các thao tác nhấn ngắn, tổ hợp nhấn giữ 3 giây và cơ chế chống nhiễu/bảo vệ trên bàn phím ma trận 4$\times$4, tương ứng trực tiếp với firmware hiện tại (\texttt{keypad4x4.c} và \texttt{control\_system.c}).
+
+% ============================================================================
+% 1. SƠ ĐỒ BỐ TRÍ PHÍM & KẾT NỐI GPIO
+% ============================================================================
+\section{Sơ đồ bố trí phím và kết nối GPIO}
+
+\begin{center}
+\vspace{-2pt}
+\begin{tabular}{@{}m{0.48\textwidth}@{\hspace{0.03\textwidth}}m{0.48\textwidth}@{}}
+  % --- Trái: Sơ đồ TikZ bàn phím 4x4 ---
+  \centering
+  \begin{tikzpicture}[
+    scale=0.82, transform shape,
+    key/.style={
+      rectangle, rounded corners=4pt,
+      minimum width=1.42cm, minimum height=1.28cm,
+      inner ysep=1.5pt,
+      draw=bordergray!90!black, line width=0.8pt,
+      align=center, font=\sffamily
+    },
+    numkey/.style={key, fill=white, draw=uetblue!45},
+    fnkey/.style={key, fill=softblue, draw=uetaccent},
+    starkey/.style={key, fill=softamber, draw=amberborder},
+    hashkey/.style={key, fill=softgreen, draw=greenborder},
+    pinlbl/.style={font=\ttfamily\scriptsize\color{mutedtext}}
+  ]
+    % Khung bàn phím
+    \draw[rounded corners=7pt, fill=softgray, draw=uetblue!55, line width=1pt]
+      (-0.90, -0.80) rectangle (5.70, 5.02);
+
+    % Nhãn cột (phía trên)
+    \node[pinlbl] at (0.0, 5.28) {C1: IO16};
+    \node[pinlbl] at (1.6, 5.28) {C2: IO48};
+    \node[pinlbl] at (3.2, 5.28) {C3: IO47};
+    \node[pinlbl] at (4.8, 5.28) {C4: IO42};
+
+    % Nhãn hàng (bên trái)
+    \node[pinlbl, anchor=east] at (-1.00, 4.20) {R1: IO41};
+    \node[pinlbl, anchor=east] at (-1.00, 2.80) {R2: IO40};
+    \node[pinlbl, anchor=east] at (-1.00, 1.40) {R3: IO39};
+    \node[pinlbl, anchor=east] at (-1.00, 0.00) {R4: IO38};
+
+    % Hàng 1
+    \node[numkey] at (0.0, 4.20) {\large\bfseries 1};
+    \node[numkey] at (1.6, 4.20) {\large\bfseries 2};
+    \node[numkey] at (3.2, 4.20) {\large\bfseries 3};
+    \node[fnkey]  at (4.8, 4.20) {\large\bfseries\color{uetblue} A\\[-1pt]\tiny\color{uetaccent}Đổi PIN};
+
+    % Hàng 2
+    \node[numkey] at (0.0, 2.80) {\large\bfseries 4};
+    \node[numkey] at (1.6, 2.80) {\large\bfseries 5};
+    \node[numkey] at (3.2, 2.80) {\large\bfseries 6};
+    \node[fnkey]  at (4.8, 2.80) {\large\bfseries\color{uetblue} B\\[-1pt]\tiny\color{uetaccent}Thêm thẻ};
+
+    % Hàng 3
+    \node[numkey] at (0.0, 1.40) {\large\bfseries 7};
+    \node[numkey] at (1.6, 1.40) {\large\bfseries 8};
+    \node[numkey] at (3.2, 1.40) {\large\bfseries 9};
+    \node[fnkey]  at (4.8, 1.40) {\large\bfseries\color{uetblue} C\\[-1pt]\tiny\color{uetaccent}Xóa thẻ};
+
+    % Hàng 4
+    \node[starkey] at (0.0, 0.0) {\large\bfseries\color{amberborder} *\\[-2pt]\tiny Xóa / Hủy\\[-2pt]\tiny\bfseries\color{amberborder}3s: Wi-Fi};
+    \node[numkey, draw=amberborder!80, fill=softamber!45] at (1.6, 0.0) {\large\bfseries 0\\[-1pt]\tiny\bfseries\color{amberborder}3s: Reset};
+    \node[hashkey] at (3.2, 0.0) {\large\bfseries\color{greenborder} \#\\[-2pt]\tiny Xác nhận\\[-2pt]\tiny\bfseries\color{greenborder}3s: BLE};
+    \node[fnkey]   at (4.8, 0.0) {\large\bfseries\color{uetblue} D\\[-1pt]\tiny\color{uetaccent}Vân tay};
+  \end{tikzpicture}
+  &
+  % --- Phải: Bảng ánh xạ GPIO ---
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabular}{|>{\centering\arraybackslash}p{1.45cm}|>{\centering\arraybackslash}p{1.85cm}|>{\raggedright\arraybackslash}p{3.45cm}|}
+    \hline
+    \rowcolor{uetblue}
+    \color{white}\bfseries\sffamily Tín hiệu &
+    \color{white}\bfseries\sffamily Chân ESP32 &
+    \color{white}\bfseries\sffamily Chế độ GPIO \\
+    \hline
+    \rowcolor{white}
+    \texttt{ROW1} & \texttt{GPIO41} & Output (quét mức thấp) \\ \hline
+    \rowcolor{softgray}
+    \texttt{ROW2} & \texttt{GPIO40} & Output (quét mức thấp) \\ \hline
+    \rowcolor{white}
+    \texttt{ROW3} & \texttt{GPIO39} & Output (quét mức thấp) \\ \hline
+    \rowcolor{softgray}
+    \texttt{ROW4} & \texttt{GPIO38} & Output (quét mức thấp) \\ \hline
+    \rowcolor{white}
+    \texttt{COL1} & \texttt{GPIO16} & Input Pull-up nội \\ \hline
+    \rowcolor{softgray}
+    \texttt{COL2} & \texttt{GPIO48} & Input Pull-up nội \\ \hline
+    \rowcolor{white}
+    \texttt{COL3} & \texttt{GPIO47} & Input Pull-up nội \\ \hline
+    \rowcolor{softgray}
+    \texttt{COL4} & \texttt{GPIO42} & Input Pull-up nội \\ \hline
+  \end{tabular}
+\end{tabular}
+\captionof{figure}{Sơ đồ bố trí bàn phím ma trận 4$\times$4 (trái) và bảng ánh xạ chân GPIO ESP32-S3 (phải).}
+\vspace{-4pt}
+\end{center}
+
+% ============================================================================
+% 2. CHỨC NĂNG NHẤN NGẮN (BẤM - THẢ)
+% ============================================================================
+\section{Chức năng nhấn ngắn (bấm -- thả)}
+
+\begin{center}
+\vspace{-4pt}
+\captionof{table}{Bảng mô tả chức năng các phím khi nhấn ngắn theo từng trạng thái hệ thống.}
+\footnotesize
+\renewcommand{\arraystretch}{1.24}
+\begin{tabularx}{\textwidth}{|C{1.85cm}|L{4.85cm}|Y|}
+  \hline
+  \rowcolor{uetblue}
+  \color{white}\bfseries\sffamily Phím &
+  \color{white}\bfseries\sffamily Trạng thái áp dụng &
+  \color{white}\bfseries\sffamily Chức năng thực hiện \\
+  \hline
+  \keycap{0}--\keycap{9} &
+  Màn hình chờ (\statecode{VERIFY\_STATE}), xác thực quản trị (\statecode{VERIFY\_PASSWORD\_STATE}), đổi PIN (\statecode{CHANGE\_PASSWORD\_STATE}) &
+  Nhập chữ số mã PIN (hiển thị dạng \texttt{*} trên LCD 1602). Độ dài tối đa 8 ký tự; khi đổi PIN yêu cầu hợp lệ từ \textbf{4--8 chữ số}. \\
+  \hline
+  \rowcolor{softgray}
+  \keycap[softgreen]{\#} &
+  Màn hình khởi động (\statecode{IDLE\_STATE}) khi phát hiện lỗi ngoại vi &
+  Bỏ qua bước kiểm tra kết nối phần cứng (LCD, Keypad, RC522, AS608) để vào thẳng chế độ hoạt động. \\
+  \hline
+  \keycap[softgreen]{\#} &
+  Màn hình chờ / Xác thực quản trị \textit{(đã nhập $\ge 1$ ký tự)} &
+  Xác nhận (\textit{Enter}) kiểm tra mã PIN để mở khóa cửa hoặc xác thực quyền quản trị trước khi thực hiện lệnh A/B/C/D. \\
+  \hline
+  \rowcolor{softgray}
+  \keycap[softgreen]{\#} &
+  Đổi mật khẩu \textit{(đã nhập $\ge 1$ ký tự)} &
+  Xác nhận lưu mã PIN mới vào NVS (từ chối nếu trùng mật khẩu cũ hoặc không đủ 4--8 chữ số). \\
+  \hline
+  \keycap[softamber]{*} &
+  Màn hình chờ \textit{(đã nhập $\ge 1$ ký tự)} &
+  Xóa 1 ký tự PIN vừa nhập (\textit{Backspace}). \\
+  \hline
+  \rowcolor{softgray}
+  \keycap[softamber]{*} &
+  Xác thực quản trị / Đổi mật khẩu &
+  Xóa 1 ký tự vừa nhập; nếu ô nhập đang trống thì \textbf{hủy thao tác} và quay về màn hình chờ. \\
+  \hline
+  \keycap[softamber]{*} &
+  Thêm/xóa thẻ RFID, thêm vân tay &
+  \textbf{Hủy thao tác} đang chờ quẹt thẻ / đặt vân tay và quay về màn hình chờ. \\
+  \hline
+  \rowcolor{softgray}
+  \keycap[softblue]{A} &
+  Màn hình chờ (\statecode{VERIFY\_STATE}) &
+  Yêu cầu \textbf{đổi mã PIN} (bắt buộc nhập đúng PIN hiện tại để xác thực trước). \\
+  \hline
+  \keycap[softblue]{B} &
+  Màn hình chờ (\statecode{VERIFY\_STATE}) &
+  Yêu cầu \textbf{thêm thẻ RFID} mới (cần xác thực PIN trước). \\
+  \hline
+  \rowcolor{softgray}
+  \keycap[softblue]{C} &
+  Màn hình chờ (\statecode{VERIFY\_STATE}) &
+  Yêu cầu \textbf{xóa thẻ RFID} đã lưu (cần xác thực PIN trước). \\
+  \hline
+  \keycap[softblue]{D} &
+  Màn hình chờ (\statecode{VERIFY\_STATE}) &
+  Yêu cầu \textbf{đăng ký vân tay} mới trên cảm biến AS608 (cần xác thực PIN trước). \\
+  \hline
+\end{tabularx}
+\end{center}
+
+% ============================================================================
+% 3. CHỨC NĂNG NHẤN GIỮ 3 GIÂY
+% ============================================================================
+\newpage
+\section{Chức năng nhấn giữ 3 giây (tổ hợp mở rộng)}
+
+\begin{tcolorbox}[
+  colback=softblue,
+  colframe=uetaccent,
+  boxrule=0.6pt,
+  leftrule=3pt,
+  arc=2.5pt,
+  left=9pt, right=9pt, top=6pt, bottom=6pt,
+  fontupper=\small
+]
+  \textbf{\color{uetblue}Điều kiện kích hoạt:} Hệ thống đang ở \textbf{màn hình chờ} (\statecode{VERIFY\_STATE}), \textbf{chưa nhập ký tự PIN nào} và \textbf{không nằm trong trạng thái tạm khóa 30 giây}. Khi giữ đủ 3 giây, chức năng thực thi và cập nhật LCD ngay (không cần đợi thả phím).
+\end{tcolorbox}
+
+\begin{center}
+\vspace{2pt}
+\captionof{table}{Bảng mô tả các tổ hợp phím nhấn giữ 3 giây và thông báo hiển thị trên LCD 1602.}
+\small
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{|C{1.4cm}|C{1.5cm}|Y|C{4.15cm}|}
+  \hline
+  \rowcolor{uetblue}
+  \color{white}\bfseries\sffamily Phím &
+  \color{white}\bfseries\sffamily Thời gian &
+  \color{white}\bfseries\sffamily Chức năng thực hiện &
+  \color{white}\bfseries\sffamily Hiển thị trên LCD 1602 \\
+  \hline
+  \keycap[softgreen]{\#} &
+  \textbf{3 giây} &
+  \textbf{Bật BLE cấp Wi-Fi} (tên quảng bá \texttt{SmartDoor-S3}) để gửi SSID, mật khẩu Wi-Fi và mã PIN xác thực từ giao diện Web (Vercel / Web Bluetooth). \newline
+  $\bullet$ Mặc định BLE luôn \textbf{tắt} khi khởi động. \newline
+  $\bullet$ Tự tắt sau \textbf{2 phút} (gia hạn thêm 2 phút khi có kết nối mới hoặc giữ \texttt{\#} lần nữa). \newline
+  $\bullet$ Tự tắt sau \textbf{8 giây} kể từ khi kết nối Wi-Fi thành công. &
+  \lcdbox{BLE PAIRING ON}{SmartDoor-S3} \\
+  \hline
+  \rowcolor{softgray}
+  \keycap[softamber]{*} &
+  \textbf{3 giây} &
+  \textbf{Kiểm tra trạng thái kết nối Wi-Fi.} Hiển thị trạng thái và tên mạng Wi-Fi (SSID), không hiển thị địa chỉ IP. \newline
+  $\bullet$ Tự quay về màn hình \texttt{ENTER PASSWORD} sau \textbf{4 giây}, hoặc chuyển ngay khi bấm phím số. \newline
+  $\bullet$ Không phát âm thanh thông báo. &
+  \begin{minipage}[c]{3.85cm}
+    \centering
+    \vspace{2pt}
+    {\scriptsize\textit{Đã kết nối:}}\\[1pt]
+    \lcdbox{WIFI: CONNECTED}{<Ten Wi-Fi>}\\[2.5pt]
+    {\scriptsize\textit{Chưa kết nối (đã có SSID):}}\\[1pt]
+    \lcdbox{WIFI: OFFLINE}{<Ten Wi-Fi>}\\[2.5pt]
+    {\scriptsize\textit{Chưa cấu hình SSID:}}\\[1pt]
+    \lcdbox{WIFI: NO SSID}{HOLD \# 3S -> BLE}
+    \vspace{2pt}
+  \end{minipage} \\
+  \hline
+  \keycap[softamber!45]{0} &
+  \textbf{3 giây} &
+  \textbf{Khởi động lại mềm ESP32-S3} (\texttt{esp\_restart()}). \newline
+  $\bullet$ Hiển thị thông báo 500\,ms trước khi reset. \newline
+  $\bullet$ \textbf{Không xóa dữ liệu:} giữ nguyên toàn bộ mã PIN, danh sách thẻ RFID, vân tay và cấu hình Wi-Fi đã lưu trong bộ nhớ NVS. &
+  \lcdbox{RESETTING ESP...}{PLEASE WAIT} \\
+  \hline
+\end{tabularx}
+\end{center}
+
+% ============================================================================
+% 4. CƠ CHẾ CHỐNG NHIỄU, BẢO VỆ & LƯU Ý VẬN HÀNH
+% ============================================================================
+\section{Cơ chế chống nhiễu, bảo vệ và lưu ý vận hành}
+
+\begin{tcolorbox}[
+  colback=softgray,
+  colframe=bordergray,
+  boxrule=0.6pt,
+  arc=3pt,
+  left=10pt, right=10pt, top=6pt, bottom=6pt,
+  fontupper=\small
+]
+  \begin{itemize}[leftmargin=1.3em, itemsep=3pt, topsep=1pt]
+    \item \textbf{Chống dội phím (\textit{debounce}) và chống lặp (\textit{latch}):} Chu kỳ quét bàn phím là \textbf{20\,ms}. Khi phát hiện phím nhấn, firmware chờ ổn định \textbf{15\,ms} rồi đọc kiểm tra lại trước khi xác nhận. Mỗi lần nhấn chỉ phát sinh đúng 1 sự kiện cho tới khi phím được thả ổn định (2 chu kỳ quét liên tiếp).
+    \item \textbf{Chống dò mật khẩu (\textit{brute-force lockout}):} Khi xác thực sai liên tiếp quá số lần cho phép (mặc định \textbf{5 lần}, có thể cấu hình từ \textbf{3--10 lần} trên Web App), hệ thống tạm khóa toàn bộ bàn phím trong \textbf{30 giây}. Trong thời gian tạm khóa, mọi phím nhấn ngắn và giữ 3 giây (kể cả giữ \keycap{0} để reset) đều bị vô hiệu hóa nhằm tránh vượt qua cơ chế khóa.
+    \item \textbf{Trường hợp mã PIN bắt đầu bằng số \texttt{0}:} Ở màn hình chờ, khi nhấn ngắn phím \keycap{0} (dưới 3 giây), hệ thống vẫn nhận chữ số \texttt{0} bình thường tại thời điểm thả phím và không kích hoạt reset.
+    \item \textbf{Đồng bộ LCD ảo lên Web App:} Mọi nội dung hiển thị lên LCD 1602 (bao gồm trạng thái BLE và kiểm tra Wi-Fi) đều được đánh dấu đồng bộ lên Firebase Realtime Database khi ESP32-S3 có kết nối Internet.
+  \end{itemize}
+\end{tcolorbox}
+
+\vspace{6pt}
+{\centering\scriptsize\color{mutedtext}\textit{Nguồn tham chiếu: \texttt{components/keypad4x4/keypad4x4.c}, \texttt{lcd1602/lcd1602.c}, \texttt{ble\_prov/ble\_prov.c}, \texttt{control\_system/control\_system.c}.}\par}
+
+\end{document}

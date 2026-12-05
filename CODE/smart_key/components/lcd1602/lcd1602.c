@@ -5,17 +5,26 @@
 #include "esp_log.h"
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "control_system.h"
+#include "cloud_firebase.h"
+#include "rc522.h"
+
+/* Lay du lieu truc tiep tu cac module ngoai vi bang extern */
+extern char     enter_password[];
+extern int      lenght_password;
+extern uint16_t current_finger_id;
+extern uint8_t  current_uid[4];
 
 static const char *TAG = "LCD1602";
 static i2c_master_bus_handle_t i2c_bus = NULL;
 static i2c_master_dev_handle_t lcd_device = NULL;
-static SemaphoreHandle_t lcd_mutex = NULL;
 static bool ready = false;
 static bool backlight_on = true;
 static char last_line1[17] = "";
 static char last_line2[17] = "";
+
+/* ==================== TANG GIAO TIEP TRUYEN THONG (I2C0 - PCF8574) ==================== */
 
 static uint8_t backlight_mask(void)
 {
@@ -52,17 +61,15 @@ static esp_err_t lcd_command(uint8_t command)
 {
     esp_err_t err = lcd_send(command, false);
     if (command == 0x01U || command == 0x02U) {
-        esp_rom_delay_us(2000); /* pdMS_TO_TICKS(2) == 0 khi CONFIG_FREERTOS_HZ=100 */
+        esp_rom_delay_us(2000); // pdMS_TO_TICKS(2) == 0 khi FREERTOS_HZ=100
     }
     return err;
 }
 
+/* ==================== TANG HAM CHUC NANG HE THONG ==================== */
+
 esp_err_t lcd1602_init(gpio_num_t sda_pin, gpio_num_t scl_pin, uint8_t i2c_addr)
 {
-    if (!lcd_mutex) {
-        lcd_mutex = xSemaphoreCreateRecursiveMutex();
-    }
-
     const i2c_master_bus_config_t bus_config = {
         .i2c_port = I2C_NUM_0,
         .sda_io_num = sda_pin,
@@ -77,7 +84,7 @@ esp_err_t lcd1602_init(gpio_num_t sda_pin, gpio_num_t scl_pin, uint8_t i2c_addr)
         return err;
     }
 
-    /* Tự dò địa chỉ I2C nếu 0x27 không phản hồi (hỗ trợ cả module PCF8574AT 0x3F) */
+    // Tu do dia chi neu i2c_addr khong phan hoi (vi du mach PCF8574AT dung 0x3F)
     if (i2c_master_probe(i2c_bus, i2c_addr, 50) != ESP_OK) {
         uint8_t found = 0;
         for (uint8_t addr = 0x08U; addr <= 0x77U; addr++) {
@@ -127,13 +134,16 @@ esp_err_t lcd1602_init(gpio_num_t sda_pin, gpio_num_t scl_pin, uint8_t i2c_addr)
     return err;
 }
 
+bool lcd1602_is_ready(void)
+{
+    return ready;
+}
+
 void lcd1602_clear(void)
 {
     if (!ready) return;
-    if (lcd_mutex) xSemaphoreTakeRecursive(lcd_mutex, portMAX_DELAY);
     invalidate_cache();
     if (lcd_command(0x01U) != ESP_OK) ready = false;
-    if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
 }
 
 void lcd1602_set_cursor(uint8_t row, uint8_t col)
@@ -142,41 +152,26 @@ void lcd1602_set_cursor(uint8_t row, uint8_t col)
     if (row > 1U) row = 1U;
     if (col > 15U) col = 15U;
     const uint8_t addr = (uint8_t)((row == 0U ? 0x80U : 0xC0U) + col);
-    if (lcd_mutex) xSemaphoreTakeRecursive(lcd_mutex, portMAX_DELAY);
     if (lcd_command(addr) != ESP_OK) ready = false;
-    if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
-}
-
-void lcd1602_write_char(uint8_t ch)
-{
-    if (!ready) return;
-    if (lcd_mutex) xSemaphoreTakeRecursive(lcd_mutex, portMAX_DELAY);
-    invalidate_cache();
-    if (lcd_send(ch, true) != ESP_OK) ready = false;
-    if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
 }
 
 void lcd1602_print(const char *text)
 {
     if (!ready || !text) return;
-    if (lcd_mutex) xSemaphoreTakeRecursive(lcd_mutex, portMAX_DELAY);
     invalidate_cache();
     for (size_t i = 0; text[i] != '\0'; i++) {
         if (lcd_send((uint8_t)text[i], true) != ESP_OK) {
             ready = false;
-            break;
+            return;
         }
     }
-    if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
 }
 
 void lcd1602_print_at(uint8_t row, uint8_t col, const char *text)
 {
     if (!ready || !text) return;
-    if (lcd_mutex) xSemaphoreTakeRecursive(lcd_mutex, portMAX_DELAY);
     lcd1602_set_cursor(row, col);
     lcd1602_print(text);
-    if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
 }
 
 void lcd1602_show(const char *line1, const char *line2)
@@ -190,9 +185,7 @@ void lcd1602_show(const char *line1, const char *line2)
     snprintf(buf1, sizeof(buf1), "%-16.16s", line1);
     snprintf(buf2, sizeof(buf2), "%-16.16s", line2);
 
-    if (lcd_mutex) xSemaphoreTakeRecursive(lcd_mutex, portMAX_DELAY);
     if (strcmp(buf1, last_line1) == 0 && strcmp(buf2, last_line2) == 0) {
-        if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
         return;
     }
 
@@ -201,62 +194,218 @@ void lcd1602_show(const char *line1, const char *line2)
     for (size_t row = 0; row < 2; row++) {
         if (lcd_command(row_addresses[row]) != ESP_OK) {
             ready = false;
-            if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
             return;
         }
         for (size_t col = 0; col < 16; col++) {
             if (lcd_send((uint8_t)lines[row][col], true) != ESP_OK) {
                 ready = false;
-                if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
                 return;
             }
         }
     }
     memcpy(last_line1, buf1, sizeof(last_line1));
     memcpy(last_line2, buf2, sizeof(last_line2));
-    if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
+    cloud_firebase_mark_dirty();
 }
 
 void lcd1602_set_backlight(bool on)
 {
     if (!ready) return;
-    if (lcd_mutex) xSemaphoreTakeRecursive(lcd_mutex, portMAX_DELAY);
     backlight_on = on;
     if (lcd_expander_write(backlight_mask()) != ESP_OK) ready = false;
-    if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
 }
 
-void lcd1602_set_display(bool on, bool cursor, bool blink)
+void lcd1602_get_last_lines(char line1[17], char line2[17])
 {
-    if (!ready) return;
-    const uint8_t cmd = (uint8_t)(0x08U | (on ? 0x04U : 0U) | (cursor ? 0x02U : 0U) | (blink ? 0x01U : 0U));
-    if (lcd_mutex) xSemaphoreTakeRecursive(lcd_mutex, portMAX_DELAY);
-    if (lcd_command(cmd) != ESP_OK) ready = false;
-    if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
-}
-
-void lcd1602_create_char(uint8_t slot, const uint8_t pattern[8])
-{
-    if (!ready || !pattern) return;
-    slot &= 0x07U;
-    if (lcd_mutex) xSemaphoreTakeRecursive(lcd_mutex, portMAX_DELAY);
-    if (lcd_command((uint8_t)(0x40U | (slot << 3U))) == ESP_OK) {
-        for (size_t i = 0; i < 8; i++) {
-            if (lcd_send(pattern[i], true) != ESP_OK) {
-                ready = false;
-                break;
-            }
-        }
-        if (ready) {
-            lcd_command(0x80U);
-        }
-    } else {
-        ready = false;
+    if (line1) {
+        memcpy(line1, last_line1, 16);
+        line1[16] = '\0';
+        for (int i = 15; i >= 0 && line1[i] == ' '; i--) line1[i] = '\0';
     }
-    if (lcd_mutex) xSemaphoreGiveRecursive(lcd_mutex);
+    if (line2) {
+        memcpy(line2, last_line2, 16);
+        line2[16] = '\0';
+        for (int i = 15; i >= 0 && line2[i] == ' '; i--) line2[i] = '\0';
+    }
 }
 
-bool lcd1602_is_ready(void)
+void lcd_task(void *arg)
 {
-    return ready;
+    (void)arg;
+    system_event_t evt;
+    char line2[17];
+    char uid_str[12];
+    while (1)
+    {
+        if (xQueueReceive(lcd_queue, &evt, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+
+        switch (evt) {
+        case IDLE_EVENT: {
+            ESP_LOGI(TAG, "IDLE_EVENT");
+            int n = (lenght_password > 8) ? 8 : (lenght_password < 0 ? 0 : lenght_password);
+            memset(line2, '*', (size_t)n);
+            line2[n] = '\0';
+            lcd1602_show("ENTER PASSWORD", line2);
+            break;
+        }
+
+        case KEYPAD_EVENT: {
+            ESP_LOGI(TAG, "KEYPAD_EVENT: pass=%s (len=%d)", enter_password, lenght_password);
+            char stars[9] = "";
+            int n = (lenght_password > 8) ? 8 : (lenght_password < 0 ? 0 : lenght_password);
+            memset(stars, '*', (size_t)n);
+            stars[n] = '\0';
+            if (current_state == CHANGE_PASSWORD_STATE) {
+                snprintf(line2, sizeof(line2), "NEWPASS:%s", stars);
+                lcd1602_show("CHANGE PASSWORD:", line2);
+            } else if (current_state == VERIFY_PASSWORD_STATE) {
+                snprintf(line2, sizeof(line2), "%s", stars);
+                lcd1602_show("VERIFY PASSWORD", line2);
+            } else {
+                snprintf(line2, sizeof(line2), "%s", stars);
+                lcd1602_show("ENTER PASSWORD", line2);
+            }
+            break;
+        }
+
+        case CHANGE_PASSWORD_EVENT:
+            ESP_LOGI(TAG, "CHANGE_PASSWORD_EVENT");
+            lcd1602_show("CHANGE PASSWORD:", "NEWPASS:");
+            break;
+
+        case ADD_RFID_EVENT:
+            ESP_LOGI(TAG, "ADD_RFID_EVENT");
+            lcd1602_show("ADD RFID", "TAP YOUR CARD");
+            break;
+
+        case DELETE_RFID_EVENT:
+            ESP_LOGI(TAG, "DELETE_RFID_EVENT");
+            lcd1602_show("DELETE RFID", "TAP YOUR CARD");
+            break;
+
+        case ADD_FINGERPRINT_EVENT:
+            ESP_LOGI(TAG, "ADD_FINGERPRINT_EVENT");
+            lcd1602_show("ADD FINGERPRINT", "");
+            break;
+
+        case RFID_EVENT:
+            rc522_uid_to_str(current_uid, uid_str);
+            ESP_LOGI(TAG, "RFID_EVENT: UID=%s", uid_str);
+            lcd1602_show("OPENED", "");
+            break;
+
+        case FINGERPRINT_EVENT:
+            ESP_LOGI(TAG, "FINGERPRINT_EVENT: ID=%u", (unsigned)current_finger_id);
+            lcd1602_show("OPENED", "");
+            break;
+
+        case VERIFY_DONE_EVENT:
+            ESP_LOGI(TAG, "VERIFY_DONE_EVENT");
+            lcd1602_show("OPENED", "");
+            break;
+
+        case CHANGE_PASSWORD_DONE_EVENT:
+            ESP_LOGI(TAG, "CHANGE_PASSWORD_DONE_EVENT");
+            lcd1602_show("PASSWORD CHANGED", "");
+            break;
+
+        case DUPLICATE_EVENT:
+            ESP_LOGW(TAG, "DUPLICATE_EVENT");
+            lcd1602_show("ALREADY EXISTS!", "TRY ANOTHER");
+            break;
+
+        case FINGERPRINT_STEP2_EVENT:
+            ESP_LOGI(TAG, "FINGERPRINT_STEP2_EVENT");
+            lcd1602_show("ADD FINGERPRINT", "PLACE FINGER #2");
+            break;
+
+        case CARD_NOT_FOUND_EVENT:
+            ESP_LOGW(TAG, "CARD_NOT_FOUND_EVENT");
+            lcd1602_show("CARD NOT FOUND", "");
+            break;
+
+        case INVALID_PASSWORD_EVENT:
+            ESP_LOGW(TAG, "INVALID_PASSWORD_EVENT");
+            lcd1602_show("INVALID PASS!", "NEED 4-8 DIGITS");
+            break;
+
+        case VERIFY_FAIL_EVENT:
+            ESP_LOGW(TAG, "VERIFY_FAIL_EVENT");
+            lcd1602_show("WRONG ID", "");
+            break;
+
+        case ADD_RFID_DONE_EVENT:
+            rc522_uid_to_str(current_uid, uid_str);
+            ESP_LOGI(TAG, "ADD_RFID_DONE_EVENT: UID=%s", uid_str);
+            lcd1602_show("CARD ADDED", "");
+            break;
+
+        case DELETE_RFID_DONE_EVENT:
+            rc522_uid_to_str(current_uid, uid_str);
+            ESP_LOGI(TAG, "DELETE_RFID_DONE_EVENT: UID=%s", uid_str);
+            lcd1602_show("CARD DELETED", "");
+            break;
+
+        case FINGERPRINT_DONE_EVENT:
+            ESP_LOGI(TAG, "FINGERPRINT_DONE_EVENT: ID=%u", (unsigned)current_finger_id);
+            lcd1602_show("FINGERPRINT ADDED", "");
+            break;
+
+        case DUAL_STEP2_PIN_EVENT:
+            ESP_LOGI(TAG, "DUAL_STEP2_PIN_EVENT");
+            lcd1602_show("STEP 1 OK", "ENTER PASSWORD");
+            break;
+
+        case DUAL_STEP2_FP_EVENT:
+            ESP_LOGI(TAG, "DUAL_STEP2_FP_EVENT");
+            lcd1602_show("STEP 1 OK", "PLACE FINGER");
+            break;
+
+        case DUAL_STEP2_RFID_EVENT:
+            ESP_LOGI(TAG, "DUAL_STEP2_RFID_EVENT");
+            lcd1602_show("STEP 1 OK", "TAP YOUR CARD");
+            break;
+
+        case LOCKOUT_EVENT:
+            ESP_LOGW(TAG, "LOCKOUT_EVENT");
+            lcd1602_show("SYSTEM LOCKED", "WAIT 30 SEC");
+            break;
+
+        case BLE_PAIRING_EVENT:
+            ESP_LOGI(TAG, "BLE_PAIRING_EVENT");
+            lcd1602_show("BLE PAIRING ON", "SmartDoor-S3");
+            break;
+
+        case WIFI_STATUS_EVENT: {
+            sys_config_t cfg;
+            control_system_get_config(&cfg);
+            if (cloud_firebase_get_wifi_status(NULL, 0)) {
+                ESP_LOGI(TAG, "WIFI_STATUS_EVENT: connected ssid=%s", cfg.wifi_ssid);
+                lcd1602_show("WIFI: CONNECTED", cfg.wifi_ssid);
+            } else if (cfg.wifi_ssid[0] != '\0') {
+                ESP_LOGI(TAG, "WIFI_STATUS_EVENT: offline ssid=%s", cfg.wifi_ssid);
+                lcd1602_show("WIFI: OFFLINE", cfg.wifi_ssid);
+            } else {
+                ESP_LOGI(TAG, "WIFI_STATUS_EVENT: no ssid");
+                lcd1602_show("WIFI: NO SSID", "HOLD # 3S -> BLE");
+            }
+            break;
+        }
+
+        case SYSTEM_RESET_EVENT:
+            ESP_LOGW(TAG, "SYSTEM_RESET_EVENT");
+            lcd1602_show("RESETTING ESP...", "PLEASE WAIT");
+            break;
+
+        case REMOTE_UNLOCK_EVENT:
+            ESP_LOGI(TAG, "REMOTE_UNLOCK_EVENT");
+            lcd1602_show("REMOTE OPENED", "");
+            break;
+
+        default:
+            break;
+        }
+    }
 }
