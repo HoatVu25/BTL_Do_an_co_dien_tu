@@ -1005,22 +1005,6 @@ function bindEvents() {
         showToast("Đã gửi lệnh hủy quét thẻ RFID");
     });
 
-    document.getElementById("formManualRfid").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const uid = document.getElementById("rfidManualUidInput").value.trim().toUpperCase();
-        const name = document.getElementById("rfidManualNameInput").value.trim();
-        if (!uid || !name) return;
-        if (state.rfidCards.some((c) => c.uid === uid)) {
-            showToast(`Thẻ ${uid} đã có trong danh sách`);
-            return;
-        }
-        if (sendCmd({ action: "ADD_RFID", uid, name })) {
-            document.getElementById("rfidManualUidInput").value = "";
-            document.getElementById("rfidManualNameInput").value = "";
-            showToast(`Đã gửi lệnh lưu thẻ ${uid}`);
-        }
-    });
-
     document.getElementById("rfidListContainer").addEventListener("click", async (e) => {
         const btn = e.target.closest("[data-del-rfid]");
         if (!btn) return;
