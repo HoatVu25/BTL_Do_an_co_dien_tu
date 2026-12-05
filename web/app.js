@@ -1172,7 +1172,7 @@ function bindEvents() {
     function onBleDisconnected() {
         ble.rx = null;
         ble.device = null;
-        setBleUi("idle", "Chưa chọn thiết bị", "Đã ngắt kết nối. Bấm “Quét BLE” để kết nối lại.");
+        setBleUi("idle", "Chưa chọn thiết bị", "Đã ngắt kết nối. Giữ phím # 3 giây trên thiết bị để bật lại BLE, rồi bấm “Quét BLE”.");
     }
 
     async function bleScanAndConnect() {
