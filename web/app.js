@@ -22,6 +22,9 @@ const state = {
     transport: "local", // "local" (ESP32 WS) | "cloud" (Firebase RTDB)
     connected: false,
     deviceOnline: false,
+    lastUptimeSec: null,
+    lastUptimeChangedMs: 0,
+    lastHeartbeatEpochMs: 0,
     ws: null,
     wsRetryTimer: null,
     fbPollTimer: null,
@@ -162,17 +165,29 @@ function applyTheme(theme) {
 }
 
 /* ===================== Connection Status UI ===================== */
-function setConnectionUi(connected, customText) {
+function setConnectionUi(connected, customText, dotState) {
     state.connected = connected;
     const dot = document.getElementById("connDot");
     const label = document.getElementById("connLabel");
+    const mode = dotState || (connected ? "live" : "offline");
+    dot.className = `pulse-dot ${mode}`;
     if (connected) {
-        dot.className = "pulse-dot live";
         label.textContent = customText || (state.transport === "cloud" ? "Cloud trực tuyến" : "Đã kết nối thiết bị");
     } else {
-        dot.className = "pulse-dot offline";
         label.textContent = customText || "Mất kết nối — Đang thử lại...";
     }
+}
+
+function isCloudDeviceFresh() {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+    const nowMs = Date.now();
+    if (state.lastHeartbeatEpochMs > 0) {
+        return Math.abs(nowMs - state.lastHeartbeatEpochMs) <= 35000;
+    }
+    if (state.lastUptimeChangedMs > 0) {
+        return (nowMs - state.lastUptimeChangedMs) <= 35000;
+    }
+    return false;
 }
 
 /* ===================== Transport 1: Local WebSocket (/ws) ===================== */
@@ -262,7 +277,7 @@ function applyFirebaseSnapshot(data) {
     if (!data || typeof data !== "object") {
         state.fbInitialized = true;
         state.deviceOnline = false;
-        setConnectionUi(true, "Cloud đã nối — Chờ thiết bị");
+        setConnectionUi(true, "Cloud — Chưa có thiết bị", "offline");
         renderAll();
         return;
     }
@@ -286,12 +301,31 @@ function applyFirebaseSnapshot(data) {
 
     if (data.state && typeof data.state === "object") {
         const st = data.state;
-        const nowEpoch = Math.floor(Date.now() / 1000);
+        const nowMs = Date.now();
+        const serverTsMs = Number(st.serverTs || 0);
         const lastEpoch = Number(st.epochSec || 0);
-        // Nếu có NTP epoch thì kiểm tra heartbeat <= 40s, nếu chưa có NTP thì tin cờ online
-        state.deviceOnline = lastEpoch > 1700000000
-            ? (Math.abs(nowEpoch - lastEpoch) <= 45)
-            : Boolean(st.online);
+        const uptimeSec = (st.uptimeSec !== undefined && st.uptimeSec !== null) ? Number(st.uptimeSec) : null;
+
+        if (serverTsMs > 1700000000000) {
+            state.lastHeartbeatEpochMs = serverTsMs;
+            state.deviceOnline = Math.abs(nowMs - serverTsMs) <= 35000;
+        } else if (lastEpoch > 1700000000) {
+            state.lastHeartbeatEpochMs = lastEpoch * 1000;
+            state.deviceOnline = Math.abs(nowMs - state.lastHeartbeatEpochMs) <= 35000;
+        } else {
+            state.lastHeartbeatEpochMs = 0;
+            if (uptimeSec !== null && !Number.isNaN(uptimeSec)) {
+                if (state.lastUptimeSec === null) {
+                    /* Lan dau tai trang khi ESP32 chua dong bo NTP: khong tin co online cu,
+                       cho den khi thay uptimeSec thay doi (heartbeat 15s) moi xac nhan truc tuyen */
+                    state.lastUptimeSec = uptimeSec;
+                } else if (uptimeSec !== state.lastUptimeSec) {
+                    state.lastUptimeSec = uptimeSec;
+                    state.lastUptimeChangedMs = nowMs;
+                }
+            }
+            state.deviceOnline = isCloudDeviceFresh();
+        }
 
         state.doorUnlocked = Boolean(st.doorUnlocked);
         state.unlockRemainingMs = Number(st.unlockRemainingMs || 0);
@@ -315,7 +349,11 @@ function applyFirebaseSnapshot(data) {
         updateRfidJobFromServer(data.rfidJob);
     }
 
-    setConnectionUi(true, state.deviceOnline ? "Cloud trực tuyến" : "Cloud (Thiết bị ngoại tuyến)");
+    setConnectionUi(
+        true,
+        state.deviceOnline ? "Cloud trực tuyến" : "Thiết bị ngoại tuyến",
+        state.deviceOnline ? "live" : "offline"
+    );
     syncSettingsFormFromState();
     renderAll();
 }
@@ -344,8 +382,9 @@ async function fetchFirebaseOnce() {
         applyFirebaseSnapshot(data);
     } catch (_) {
         state.deviceOnline = false;
-        setConnectionUi(false, "Lỗi kết nối Firebase");
+        setConnectionUi(false, "Mất kết nối mạng", "offline");
         renderLockHero();
+        renderKpisAndHealth();
     } finally {
         fbFetchInFlight = false;
         if (fbFetchQueued) {
@@ -583,6 +622,13 @@ function tickTimers() {
         changed = true;
     }
     if (changed) renderLockHero();
+
+    if (state.transport === "cloud" && state.deviceOnline && !isCloudDeviceFresh()) {
+        state.deviceOnline = false;
+        setConnectionUi(true, "Thiết bị ngoại tuyến", "offline");
+        renderLockHero();
+        renderKpisAndHealth();
+    }
 }
 
 /* ===================== Render Functions ===================== */
@@ -640,7 +686,7 @@ function renderLockHero() {
             alertBadge.className = "badge badge-slate";
             setHtml(alertBadge, `<span class="badge-dot"></span><span>Chưa kết nối</span>`);
         } else if (!state.deviceOnline) {
-            alertBadge.className = "badge badge-amber";
+            alertBadge.className = "badge badge-rose";
             setHtml(alertBadge, `<span class="badge-dot"></span><span>Thiết bị ngoại tuyến</span>`);
         } else {
             alertBadge.className = state.dualActive ? "badge badge-amber" : "badge badge-emerald";
@@ -1110,6 +1156,19 @@ function bindEvents() {
             state.fbInitialized = false;
             connectFirebaseCloud();
             showToast("Đang kết nối tới Firebase Cloud...");
+        }
+    });
+
+    window.addEventListener("offline", () => {
+        state.deviceOnline = false;
+        setConnectionUi(false, "Mất kết nối mạng", "offline");
+        renderLockHero();
+        renderKpisAndHealth();
+    });
+
+    window.addEventListener("online", () => {
+        if (state.transport === "cloud") {
+            fetchFirebaseOnce();
         }
     });
 }

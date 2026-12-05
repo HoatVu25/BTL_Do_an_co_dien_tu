@@ -135,6 +135,11 @@ static void sync_snapshot_to_cloud(void)
     cJSON_AddBoolToObject(st, "online", true);
     cJSON_AddNumberToObject(st, "uptimeSec", (double)(now / 1000LL));
     cJSON_AddNumberToObject(st, "epochSec", (double)time(NULL));
+    cJSON *sv_ts = cJSON_CreateObject();
+    if (sv_ts) {
+        cJSON_AddStringToObject(sv_ts, ".sv", "timestamp");
+        cJSON_AddItemToObject(st, "serverTs", sv_ts);
+    }
     cJSON_AddBoolToObject(st, "doorUnlocked", g_state.door_unlocked);
     cJSON_AddNumberToObject(st, "unlockRemainingMs", (double)unlock_rem);
     cJSON_AddNumberToObject(st, "lockoutRemainingMs", (double)lockout_rem);

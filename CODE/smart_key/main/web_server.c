@@ -44,7 +44,10 @@ static bool s_sntp_started      = false;
 #define MAX_STA_RETRIES    5
 
 static int s_sta_retry_count = 0;
-static bool s_sta_ever_connected = false;
+static volatile bool s_softap_active  = false;
+static volatile bool s_wifi_switching = false;
+static int64_t s_sta_lost_ms          = 0;
+static int64_t s_last_bg_retry_ms     = 0;
 
 /* ===================== WebSocket Async Broadcast ===================== */
 static void ws_broadcast_work(void *arg)
@@ -588,21 +591,32 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
                                int32_t event_id, void *event_data)
 {
     if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
+        if (!s_softap_active && !s_wifi_switching) {
+            esp_wifi_connect();
+        }
     } else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
+        if (s_wifi_switching) {
+            return;
+        }
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         g_state.sta_connected = false;
         xSemaphoreGiveRecursive(g_state.mutex);
-        if (s_sta_ever_connected || s_sta_retry_count < MAX_STA_RETRIES) {
-            s_sta_retry_count++;
-            esp_wifi_connect();
-        } else {
-            xEventGroupSetBits(s_wifi_events, WIFI_FAIL_BIT);
+        if (s_sta_lost_ms == 0) {
+            s_sta_lost_ms = app_now_ms();
+        }
+        if (!s_softap_active) {
+            if (s_sta_retry_count < MAX_STA_RETRIES) {
+                s_sta_retry_count++;
+                esp_wifi_connect();
+            } else {
+                xEventGroupSetBits(s_wifi_events, WIFI_FAIL_BIT);
+            }
         }
     } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *ev = (ip_event_got_ip_t *)event_data;
         s_sta_retry_count = 0;
-        s_sta_ever_connected = true;
+        s_sta_lost_ms = 0;
+        xEventGroupClearBits(s_wifi_events, WIFI_FAIL_BIT);
         xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
         snprintf(g_state.ip_str, sizeof(g_state.ip_str), IPSTR, IP2STR(&ev->ip_info.ip));
         strncpy(g_state.wifi_mode_str, "Wi-Fi STA", sizeof(g_state.wifi_mode_str) - 1);
@@ -615,21 +629,44 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
     }
 }
 
-static void start_softap_fallback(void)
+static void start_softap_fallback(bool keep_sta)
 {
+    char ssid[33] = "";
+    char pass[65] = "";
+    xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+    strncpy(ssid, g_state.config.wifi_ssid, sizeof(ssid) - 1);
+    strncpy(pass, g_state.config.wifi_pass, sizeof(pass) - 1);
+    xSemaphoreGiveRecursive(g_state.mutex);
+
+    bool enable_apsta = keep_sta && (ssid[0] != '\0');
+
     wifi_config_t ap_cfg;
     memset(&ap_cfg, 0, sizeof(ap_cfg));
     strncpy((char *)ap_cfg.ap.ssid, DEFAULT_AP_SSID, sizeof(ap_cfg.ap.ssid) - 1);
     strncpy((char *)ap_cfg.ap.password, DEFAULT_AP_PASS, sizeof(ap_cfg.ap.password) - 1);
-    ap_cfg.ap.ssid_len       = (uint8_t)strlen(DEFAULT_AP_SSID);
-    ap_cfg.ap.channel        = 1;
-    ap_cfg.ap.max_connection = 4;
-    ap_cfg.ap.authmode       = WIFI_AUTH_WPA_WPA2_PSK;
+    ap_cfg.ap.ssid_len         = (uint8_t)strlen(DEFAULT_AP_SSID);
+    ap_cfg.ap.channel          = 1;
+    ap_cfg.ap.max_connection   = 4;
+    ap_cfg.ap.authmode         = WIFI_AUTH_WPA_WPA2_PSK;
+    ap_cfg.ap.pmf_cfg.required = false;
 
-    ESP_ERROR_CHECK(esp_wifi_stop());
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
+    s_wifi_switching = true;
+    s_softap_active  = true;
+    esp_wifi_stop();
+    ESP_ERROR_CHECK(esp_wifi_set_mode(enable_apsta ? WIFI_MODE_APSTA : WIFI_MODE_AP));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap_cfg));
+    if (enable_apsta) {
+        wifi_config_t sta_cfg;
+        memset(&sta_cfg, 0, sizeof(sta_cfg));
+        strncpy((char *)sta_cfg.sta.ssid, ssid, sizeof(sta_cfg.sta.ssid) - 1);
+        strncpy((char *)sta_cfg.sta.password, pass, sizeof(sta_cfg.sta.password) - 1);
+        sta_cfg.sta.threshold.authmode = (pass[0] != '\0') ? WIFI_AUTH_WPA_WPA2_PSK : WIFI_AUTH_OPEN;
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta_cfg));
+    }
     ESP_ERROR_CHECK(esp_wifi_start());
+    s_wifi_switching   = false;
+    s_last_bg_retry_ms = app_now_ms();
+    xEventGroupClearBits(s_wifi_events, WIFI_FAIL_BIT);
 
     xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
     strncpy(g_state.ip_str, "192.168.4.1", sizeof(g_state.ip_str) - 1);
@@ -637,7 +674,8 @@ static void start_softap_fallback(void)
     g_state.sta_connected = false;
     xSemaphoreGiveRecursive(g_state.mutex);
 
-    ESP_LOGI(TAG, "SoftAP started: SSID=%s PASS=%s IP=192.168.4.1", DEFAULT_AP_SSID, DEFAULT_AP_PASS);
+    ESP_LOGI(TAG, "SoftAP started (%s): SSID=%s PASS=%s IP=192.168.4.1",
+             enable_apsta ? "APSTA" : "AP", DEFAULT_AP_SSID, DEFAULT_AP_PASS);
 }
 
 static void connect_wifi_or_ap(void)
@@ -650,12 +688,14 @@ static void connect_wifi_or_ap(void)
     xSemaphoreGiveRecursive(g_state.mutex);
 
     if (ssid[0] == '\0') {
-        start_softap_fallback();
+        start_softap_fallback(false);
         return;
     }
 
     s_sta_retry_count = 0;
-    s_sta_ever_connected = false;
+    s_sta_lost_ms     = 0;
+    s_softap_active   = false;
+    s_wifi_switching  = true;
     xEventGroupClearBits(s_wifi_events, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT);
 
     wifi_config_t sta_cfg;
@@ -667,6 +707,7 @@ static void connect_wifi_or_ap(void)
     esp_wifi_stop();
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta_cfg));
+    s_wifi_switching = false;
     ESP_ERROR_CHECK(esp_wifi_start());
 
     EventBits_t bits = xEventGroupWaitBits(s_wifi_events,
@@ -674,7 +715,62 @@ static void connect_wifi_or_ap(void)
                                            pdFALSE, pdFALSE, pdMS_TO_TICKS(8000));
     if (!(bits & WIFI_CONNECTED_BIT)) {
         ESP_LOGW(TAG, "STA connect failed for '%s', falling back to SoftAP", ssid);
-        start_softap_fallback();
+        start_softap_fallback(true);
+    }
+}
+
+static void wifi_monitor_task(void *arg)
+{
+    (void)arg;
+    while (true) {
+        vTaskDelay(pdMS_TO_TICKS(2000));
+        if (s_wifi_switching) continue;
+
+        bool sta_ok = false;
+        bool has_ssid = false;
+        xSemaphoreTakeRecursive(g_state.mutex, portMAX_DELAY);
+        sta_ok   = g_state.sta_connected;
+        has_ssid = (g_state.config.wifi_ssid[0] != '\0');
+        xSemaphoreGiveRecursive(g_state.mutex);
+
+        const int64_t now = app_now_ms();
+
+        /* 1. Đang ở chế độ STA nhưng mất mạng giữa chừng -> tự bật SoftAP dự phòng */
+        if (!sta_ok && !s_softap_active) {
+            bool failed = (xEventGroupGetBits(s_wifi_events) & WIFI_FAIL_BIT) != 0;
+            bool timed_out = (s_sta_lost_ms > 0) && ((now - s_sta_lost_ms) >= 12000);
+            if (failed || timed_out) {
+                ESP_LOGW(TAG, "Wi-Fi STA lost at runtime -> enabling SoftAP '%s'", DEFAULT_AP_SSID);
+                start_softap_fallback(has_ssid);
+            }
+            continue;
+        }
+
+        /* 2. Đang phát SoftAP dự phòng (APSTA) -> thử nối lại Wi-Fi nhà mỗi 30s khi không có máy đang nối AP */
+        if (s_softap_active && !sta_ok && has_ssid && (now - s_last_bg_retry_ms) >= 30000) {
+            wifi_sta_list_t ap_clients;
+            memset(&ap_clients, 0, sizeof(ap_clients));
+            esp_wifi_ap_get_sta_list(&ap_clients);
+            if (ap_clients.num == 0) {
+                s_last_bg_retry_ms = now;
+                ESP_LOGI(TAG, "SoftAP idle -> retrying saved Wi-Fi STA in background");
+                esp_wifi_connect();
+            }
+            continue;
+        }
+
+        /* 3. Đã nối lại được Wi-Fi nhà trong lúc chạy APSTA -> tắt SoftAP khi không còn client */
+        if (s_softap_active && sta_ok) {
+            wifi_sta_list_t ap_clients;
+            memset(&ap_clients, 0, sizeof(ap_clients));
+            esp_wifi_ap_get_sta_list(&ap_clients);
+            if (ap_clients.num == 0) {
+                if (esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK) {
+                    s_softap_active = false;
+                    ESP_LOGI(TAG, "STA restored -> turned off fallback SoftAP");
+                }
+            }
+        }
     }
 }
 
@@ -699,6 +795,7 @@ void wifi_and_webserver_start(void)
 
     connect_wifi_or_ap();
     start_http_server();
+    xTaskCreate(wifi_monitor_task, "wifi_mon", 3072, NULL, 3, NULL);
 }
 
 void wifi_apply_new_credentials(void)
