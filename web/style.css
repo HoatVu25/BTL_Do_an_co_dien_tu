@@ -715,3 +715,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* BLE provisioning */
+.ble-connect-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ble-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.ble-fieldset:disabled { opacity: 0.5; }
