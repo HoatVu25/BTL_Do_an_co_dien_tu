@@ -391,7 +391,7 @@
                         <div class="card-head">
                             <div>
                                 <h2>Kết nối Wi-Fi</h2>
-                                <p class="card-desc">Nếu mất mạng, thiết bị tự phát Wi-Fi <code class="mono-inline">SmartDoor_Nhom13</code></p>
+                                <p class="card-desc">Gửi SSID &amp; mật khẩu Wi-Fi tới thiết bị qua Bluetooth (BLE) <code class="mono-inline">SmartDoor-S3</code></p>
                             </div>
                         </div>
 
@@ -399,14 +399,19 @@
                             <div class="form-row-2">
                                 <div class="field">
                                     <label for="wifiSsidInput">Tên Wi-Fi (SSID)</label>
-                                    <input id="wifiSsidInput" class="input" type="text" maxlength="32" placeholder="Nhập tên Wi-Fi 2.4GHz">
+                                    <input id="wifiSsidInput" class="input" type="text" maxlength="32" placeholder="Nhập tên Wi-Fi 2.4GHz" autocomplete="off" required>
                                 </div>
                                 <div class="field">
                                     <label for="wifiPassInput">Mật khẩu Wi-Fi</label>
-                                    <input id="wifiPassInput" class="input" type="password" maxlength="64" placeholder="Để trống nếu giữ nguyên">
+                                    <input id="wifiPassInput" class="input" type="password" maxlength="64" placeholder="Để trống nếu Wi-Fi không mật khẩu" autocomplete="off">
                                 </div>
                             </div>
-                            <button class="btn btn-outline" type="submit">Lưu Wi-Fi &amp; Kết nối lại</button>
+                            <div class="field">
+                                <label for="wifiPinInput">Mã PIN của thiết bị (xác thực)</label>
+                                <input id="wifiPinInput" class="input mono" type="password" inputmode="numeric" maxlength="12" placeholder="PIN mở cửa hiện tại" autocomplete="off" required>
+                            </div>
+                            <button id="btnBleSend" class="btn btn-outline" type="submit">Kết nối BLE &amp; gửi Wi-Fi</button>
+                            <p id="bleStatus" class="card-desc" role="status" aria-live="polite">Cần Chrome/Edge (Web Bluetooth) trên HTTPS. Bật Bluetooth rồi bấm nút để chọn thiết bị <span class="mono-inline">SmartDoor-S3</span>.</p>
                         </form>
                     </article>
 

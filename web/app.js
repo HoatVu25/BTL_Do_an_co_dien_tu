@@ -1,7 +1,7 @@
 /**
  * SmartDoor S3 — Production Web App Client
  * Hỗ trợ song song 2 kênh thực tế (không có chế độ giả lập):
- *  1. Mạng nội bộ (LAN / SoftAP ESP32-S3): WebSocket trực tiếp /ws
+ *  1. Mạng nội bộ (LAN ESP32-S3): WebSocket trực tiếp /ws
  *  2. Tên miền Internet (Vercel / HTTPS): Firebase Realtime Database (REST + SSE)
  */
 
@@ -1115,18 +1115,88 @@ function bindEvents() {
         state.wifiDirty = true;
     });
 
-    document.getElementById("formWifi").addEventListener("submit", (e) => {
+    /* ===================== Gửi Wi-Fi qua BLE (Web Bluetooth) ===================== */
+    const BLE_SERVICE = "5d1c0001-8f6a-4b7e-9c3a-5e11d00d0001";
+    const BLE_RX_CHAR = "5d1c0002-8f6a-4b7e-9c3a-5e11d00d0001";
+    const BLE_STATUS_CHAR = "5d1c0003-8f6a-4b7e-9c3a-5e11d00d0001";
+
+    const BLE_STATUS_TEXT = {
+        SAVED: "Thiết bị đã nhận Wi-Fi, đang kết nối...",
+        "ERR:PIN": "Sai mã PIN.",
+        "ERR:FMT": "Dữ liệu không hợp lệ (SSID 1–32 ký tự, mật khẩu để trống hoặc 8–64 ký tự).",
+        "ERR:LOCK": "Nhập sai PIN quá nhiều lần, thử lại sau 30 giây."
+    };
+
+    function setBleStatus(text, kind) {
+        const el = document.getElementById("bleStatus");
+        el.textContent = text;
+        el.style.color = kind === "ok" ? "var(--emerald, #10b981)" : kind === "err" ? "var(--rose, #e11d48)" : "";
+    }
+
+    function describeBleStatus(msg) {
+        if (BLE_STATUS_TEXT[msg]) return { text: BLE_STATUS_TEXT[msg], kind: msg === "SAVED" ? "" : "err", done: msg !== "SAVED" };
+        if (msg.startsWith("OK:")) return { text: `Kết nối Wi-Fi thành công. IP thiết bị: ${msg.slice(3)}`, kind: "ok", done: true };
+        if (msg.startsWith("FAIL:")) return { text: "Chưa kết nối được Wi-Fi (sai mật khẩu hoặc ngoài vùng phủ sóng), thiết bị sẽ tự thử lại...", kind: "err", done: false };
+        return { text: msg, kind: "", done: false };
+    }
+
+    async function sendWifiOverBle(ssid, password, pin) {
+        if (!navigator.bluetooth) {
+            throw new Error("Trình duyệt không hỗ trợ Web Bluetooth. Hãy dùng Chrome/Edge trên máy tính hoặc Android.");
+        }
+        setBleStatus("Đang tìm thiết bị SmartDoor-S3...");
+        const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [BLE_SERVICE] }] });
+        setBleStatus("Đang kết nối BLE...");
+        const server = await device.gatt.connect();
+        try {
+            const service = await server.getPrimaryService(BLE_SERVICE);
+            const rx = await service.getCharacteristic(BLE_RX_CHAR);
+            const status = await service.getCharacteristic(BLE_STATUS_CHAR);
+
+            const finished = new Promise((resolve) => {
+                const timer = setTimeout(() => resolve(), 30000);
+                status.addEventListener("characteristicvaluechanged", (ev) => {
+                    const msg = new TextDecoder().decode(ev.target.value);
+                    const info = describeBleStatus(msg);
+                    setBleStatus(info.text, info.kind);
+                    if (info.done) { clearTimeout(timer); resolve(); }
+                });
+            });
+            await status.startNotifications();
+
+            /* Gửi JSON kết thúc bằng '\n', cắt mảnh 20 byte (MTU mặc định BLE) */
+            const bytes = new TextEncoder().encode(JSON.stringify({ ssid, pass: password, pin }) + "\n");
+            setBleStatus("Đang gửi Wi-Fi qua BLE...");
+            for (let i = 0; i < bytes.length; i += 20) {
+                await rx.writeValueWithResponse(bytes.slice(i, i + 20));
+            }
+            await finished;
+        } finally {
+            if (device.gatt.connected) device.gatt.disconnect();
+        }
+    }
+
+    document.getElementById("formWifi").addEventListener("submit", async (e) => {
         e.preventDefault();
         const ssid = document.getElementById("wifiSsidInput").value.trim();
         const password = document.getElementById("wifiPassInput").value;
+        const pin = document.getElementById("wifiPinInput").value;
         if (!ssid) {
-            showToast("Vui lòng nhập tên Wi-Fi (SSID)");
+            setBleStatus("Vui lòng nhập tên Wi-Fi (SSID).", "err");
             return;
         }
-        if (sendCmd({ action: "SAVE_WIFI", ssid, password })) {
+        const btn = document.getElementById("btnBleSend");
+        btn.disabled = true;
+        try {
+            await sendWifiOverBle(ssid, password, pin);
             state.wifiDirty = false;
-            showToast("Đã lưu Wi-Fi — Thiết bị đang kết nối lại...");
             document.getElementById("wifiPassInput").value = "";
+            document.getElementById("wifiPinInput").value = "";
+        } catch (err) {
+            if (err && err.name === "NotFoundError") setBleStatus("Đã hủy chọn thiết bị BLE.", "err");
+            else setBleStatus(`Lỗi BLE: ${err && err.message ? err.message : err}`, "err");
+        } finally {
+            btn.disabled = false;
         }
     });
 
