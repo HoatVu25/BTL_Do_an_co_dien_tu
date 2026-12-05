@@ -1127,45 +1127,64 @@ function bindEvents() {
         "ERR:LOCK": "Nhập sai PIN quá nhiều lần, thử lại sau 30 giây."
     };
 
+    const BLE_BADGES = {
+        idle: ["badge badge-slate", "Chưa kết nối"],
+        connecting: ["badge badge-amber", "Đang kết nối"],
+        connected: ["badge badge-emerald", "Đã kết nối"],
+        error: ["badge badge-rose", "Lỗi kết nối"]
+    };
+
     const ble = { device: null, rx: null };
+    const $ = (id) => document.getElementById(id);
 
     function setBleStatus(text, kind) {
-        const el = document.getElementById("bleStatus");
-        el.textContent = text;
-        el.style.color = kind === "ok" ? "var(--emerald, #10b981)" : kind === "err" ? "var(--rose, #e11d48)" : "";
+        const el = $("bleStatus");
+        el.textContent = text || "";
+        el.dataset.kind = kind || "info";
     }
 
-    function setBleUi(connected, text, kind) {
-        const dev = document.getElementById("bleDevice");
-        dev.textContent = text;
-        dev.style.color = kind === "ok" ? "var(--emerald, #10b981)" : kind === "err" ? "var(--rose, #e11d48)" : "";
-        document.getElementById("wifiFields").disabled = !connected;
-        document.getElementById("btnBleScan").hidden = connected;
-        document.getElementById("btnBleDisconnect").hidden = !connected;
+    /* stateName: idle | connecting | connected | error */
+    function setBleUi(stateName, name, sub) {
+        const connected = stateName === "connected";
+        $("bleDeviceBox").dataset.state = stateName;
+        $("bleDeviceName").textContent = name;
+        $("bleDevice").textContent = sub;
+        const [cls, label] = BLE_BADGES[stateName];
+        $("bleBadge").className = cls;
+        $("bleBadge").innerHTML = '<span class="badge-dot"></span><span></span>';
+        $("bleBadge").lastChild.textContent = label;
+        $("wifiFields").disabled = !connected;
+        $("formWifi").classList.toggle("is-locked", !connected);
+        $("bleStep1").classList.toggle("is-done", connected);
+        $("btnBleScan").hidden = connected;
+        $("btnBleScan").disabled = stateName === "connecting";
+        $("btnBleDisconnect").hidden = !connected;
+        $("bleShowAll").disabled = connected || stateName === "connecting";
     }
 
     function describeBleStatus(msg) {
-        if (BLE_STATUS_TEXT[msg]) return { text: BLE_STATUS_TEXT[msg], kind: msg === "SAVED" ? "" : "err" };
+        if (BLE_STATUS_TEXT[msg]) return { text: BLE_STATUS_TEXT[msg], kind: msg === "SAVED" ? "info" : "err" };
         if (msg.startsWith("OK:")) return { text: `Kết nối Wi-Fi thành công. IP thiết bị: ${msg.slice(3)}`, kind: "ok" };
         if (msg.startsWith("FAIL:")) return { text: "Chưa kết nối được Wi-Fi (sai mật khẩu hoặc ngoài vùng phủ sóng), thiết bị sẽ tự thử lại...", kind: "err" };
-        return { text: msg, kind: "" };
+        return { text: msg, kind: "info" };
     }
 
     function onBleDisconnected() {
         ble.rx = null;
-        setBleUi(false, "Đã ngắt kết nối BLE. Bấm để quét lại.");
+        ble.device = null;
+        setBleUi("idle", "Chưa chọn thiết bị", "Đã ngắt kết nối. Bấm “Quét BLE” để kết nối lại.");
     }
 
     async function bleScanAndConnect() {
         if (!navigator.bluetooth) {
             throw new Error("Trình duyệt không hỗ trợ Web Bluetooth. Hãy dùng Chrome/Edge trên máy tính hoặc Android.");
         }
-        /* Hiện hộp thoại liệt kê mọi thiết bị BLE ở gần để người dùng tự chọn */
-        const device = await navigator.bluetooth.requestDevice({
-            acceptAllDevices: true,
-            optionalServices: [BLE_SERVICE]
-        });
-        setBleUi(false, `Đang kết nối tới ${device.name || "thiết bị"}...`);
+        const options = $("bleShowAll").checked
+            ? { acceptAllDevices: true, optionalServices: [BLE_SERVICE] }
+            : { filters: [{ services: [BLE_SERVICE] }, { namePrefix: "SmartDoor" }], optionalServices: [BLE_SERVICE] };
+        /* Trình duyệt tự hiện hộp thoại liệt kê thiết bị BLE ở gần để người dùng chọn */
+        const device = await navigator.bluetooth.requestDevice(options);
+        setBleUi("connecting", device.name || "Thiết bị BLE", "Đang kết nối...");
         device.addEventListener("gattserverdisconnected", onBleDisconnected);
         try {
             const server = await device.gatt.connect();
@@ -1178,7 +1197,8 @@ function bindEvents() {
             });
             await status.startNotifications();
             ble.device = device;
-            setBleUi(true, `Đã kết nối: ${device.name || "SmartDoor-S3"}. Bước 2: nhập SSID, mật khẩu và PIN rồi gửi.`, "ok");
+            setBleUi("connected", device.name || "SmartDoor-S3", "Đã kết nối, sẵn sàng gửi Wi-Fi.");
+            setBleStatus("Nhập tên Wi-Fi, mật khẩu và PIN của thiết bị rồi bấm Gửi.", "info");
         } catch (err) {
             device.removeEventListener("gattserverdisconnected", onBleDisconnected);
             if (device.gatt.connected) device.gatt.disconnect();
@@ -1198,46 +1218,50 @@ function bindEvents() {
         }
     }
 
-    document.getElementById("btnBleScan").addEventListener("click", async () => {
-        const btn = document.getElementById("btnBleScan");
-        btn.disabled = true;
+    $("btnBleScan").addEventListener("click", async () => {
         try {
             await bleScanAndConnect();
-            setBleStatus("Đã sẵn sàng gửi Wi-Fi.");
         } catch (err) {
-            if (err && err.name === "NotFoundError") setBleUi(false, "Đã hủy chọn thiết bị BLE.", "err");
-            else setBleUi(false, `Lỗi BLE: ${err && err.message ? err.message : err}`, "err");
-        } finally {
-            btn.disabled = false;
+            if (err && err.name === "NotFoundError") setBleUi("idle", "Chưa chọn thiết bị", "Đã hủy chọn thiết bị BLE.");
+            else setBleUi("error", "Chưa kết nối", err && err.message ? err.message : String(err));
         }
     });
 
-    document.getElementById("btnBleDisconnect").addEventListener("click", () => {
+    $("btnBleDisconnect").addEventListener("click", () => {
         if (ble.device && ble.device.gatt.connected) ble.device.gatt.disconnect();
         else onBleDisconnected();
     });
 
-    document.getElementById("formWifi").addEventListener("submit", async (e) => {
+    $("btnTogglePass").addEventListener("click", () => {
+        const input = $("wifiPassInput");
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        $("btnTogglePass").textContent = show ? "Ẩn" : "Hiện";
+    });
+
+    $("formWifi").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const ssid = document.getElementById("wifiSsidInput").value.trim();
-        const password = document.getElementById("wifiPassInput").value;
-        const pin = document.getElementById("wifiPinInput").value;
+        const ssid = $("wifiSsidInput").value.trim();
+        const password = $("wifiPassInput").value;
+        const pin = $("wifiPinInput").value;
         if (!ssid) {
             setBleStatus("Vui lòng nhập tên Wi-Fi (SSID).", "err");
             return;
         }
-        const btn = document.getElementById("btnBleSend");
+        const btn = $("btnBleSend");
         btn.disabled = true;
+        btn.textContent = "Đang gửi...";
         try {
-            setBleStatus("Đang gửi Wi-Fi qua BLE...");
+            setBleStatus("Đang gửi Wi-Fi qua BLE...", "info");
             await bleSendWifi(ssid, password, pin);
             state.wifiDirty = false;
-            document.getElementById("wifiPassInput").value = "";
-            document.getElementById("wifiPinInput").value = "";
+            $("wifiPassInput").value = "";
+            $("wifiPinInput").value = "";
         } catch (err) {
             setBleStatus(`Lỗi BLE: ${err && err.message ? err.message : err}`, "err");
         } finally {
             btn.disabled = false;
+            btn.textContent = "Gửi Wi-Fi tới thiết bị";
         }
     });
 

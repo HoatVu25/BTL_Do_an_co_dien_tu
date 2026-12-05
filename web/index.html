@@ -387,41 +387,60 @@
                 </article>
 
                 <div class="right-stack">
-                    <article class="glass-card">
+                    <article class="glass-card" id="bleCard">
                         <div class="card-head">
                             <div>
-                                <h2>Kết nối Wi-Fi</h2>
-                                <p class="card-desc">Gửi SSID &amp; mật khẩu Wi-Fi tới thiết bị qua Bluetooth (BLE) <code class="mono-inline">SmartDoor-S3</code></p>
+                                <h2>Kết nối Wi-Fi qua Bluetooth</h2>
+                                <p class="card-desc">Cấp SSID &amp; mật khẩu Wi-Fi cho thiết bị qua BLE <code class="mono-inline">SmartDoor-S3</code></p>
+                            </div>
+                            <span id="bleBadge" class="badge badge-slate"><span class="badge-dot"></span><span id="bleBadgeText">Chưa kết nối</span></span>
+                        </div>
+
+                        <div id="bleStep1" class="ble-step">
+                            <div class="ble-step-num" aria-hidden="true">1</div>
+                            <div class="ble-step-body">
+                                <h3>Kết nối thiết bị</h3>
+                                <div id="bleDeviceBox" class="ble-device" data-state="idle">
+                                    <span class="ble-device-icon" aria-hidden="true">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
+                                    </span>
+                                    <div class="ble-device-info">
+                                        <strong id="bleDeviceName">Chưa chọn thiết bị</strong>
+                                        <span id="bleDevice" class="ble-device-sub" role="status" aria-live="polite">Bấm “Quét BLE” rồi chọn SmartDoor-S3 trong danh sách.</span>
+                                    </div>
+                                    <button id="btnBleScan" class="btn btn-primary btn-sm" type="button">Quét BLE</button>
+                                    <button id="btnBleDisconnect" class="btn btn-outline btn-sm" type="button" hidden>Ngắt kết nối</button>
+                                </div>
+                                <label class="ble-check"><input type="checkbox" id="bleShowAll"> Hiện tất cả thiết bị BLE ở gần (mặc định chỉ hiện SmartDoor)</label>
                             </div>
                         </div>
 
-                        <div class="form-stack">
-                            <div class="ble-connect-row">
-                                <button id="btnBleScan" class="btn btn-primary" type="button">Quét &amp; kết nối BLE</button>
-                                <button id="btnBleDisconnect" class="btn btn-outline" type="button" hidden>Ngắt kết nối</button>
+                        <form id="formWifi" class="ble-step is-locked">
+                            <div class="ble-step-num" aria-hidden="true">2</div>
+                            <div class="ble-step-body">
+                                <h3>Gửi thông tin Wi-Fi</h3>
+                                <fieldset id="wifiFields" class="ble-fieldset" disabled>
+                                    <div class="form-row-2">
+                                        <div class="field">
+                                            <label for="wifiSsidInput">Tên Wi-Fi (SSID)</label>
+                                            <input id="wifiSsidInput" class="input" type="text" maxlength="32" placeholder="Nhập tên Wi-Fi 2.4GHz" autocomplete="off" required>
+                                        </div>
+                                        <div class="field">
+                                            <label for="wifiPassInput">Mật khẩu Wi-Fi</label>
+                                            <div class="input-with-btn">
+                                                <input id="wifiPassInput" class="input" type="password" maxlength="64" placeholder="Để trống nếu không có" autocomplete="off">
+                                                <button id="btnTogglePass" class="btn btn-outline btn-sm" type="button" aria-label="Hiện/ẩn mật khẩu">Hiện</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="wifiPinInput">Mã PIN của thiết bị (xác thực)</label>
+                                        <input id="wifiPinInput" class="input mono" type="password" inputmode="numeric" maxlength="12" placeholder="PIN mở cửa hiện tại" autocomplete="off" required>
+                                    </div>
+                                    <button id="btnBleSend" class="btn btn-primary" type="submit">Gửi Wi-Fi tới thiết bị</button>
+                                </fieldset>
+                                <div id="bleStatus" class="ble-alert" data-kind="info" role="status" aria-live="polite">Cần Chrome/Edge (Web Bluetooth) trên HTTPS và đã bật Bluetooth.</div>
                             </div>
-                            <p id="bleDevice" class="card-desc" role="status" aria-live="polite">Bước 1: bấm nút để hiện danh sách thiết bị BLE ở gần, rồi chọn <span class="mono-inline">SmartDoor-S3</span>.</p>
-                        </div>
-
-                        <form id="formWifi" class="form-stack">
-                            <fieldset id="wifiFields" class="ble-fieldset" disabled>
-                                <div class="form-row-2">
-                                    <div class="field">
-                                        <label for="wifiSsidInput">Tên Wi-Fi (SSID)</label>
-                                        <input id="wifiSsidInput" class="input" type="text" maxlength="32" placeholder="Nhập tên Wi-Fi 2.4GHz" autocomplete="off" required>
-                                    </div>
-                                    <div class="field">
-                                        <label for="wifiPassInput">Mật khẩu Wi-Fi</label>
-                                        <input id="wifiPassInput" class="input" type="password" maxlength="64" placeholder="Để trống nếu Wi-Fi không mật khẩu" autocomplete="off">
-                                    </div>
-                                </div>
-                                <div class="field">
-                                    <label for="wifiPinInput">Mã PIN của thiết bị (xác thực)</label>
-                                    <input id="wifiPinInput" class="input mono" type="password" inputmode="numeric" maxlength="12" placeholder="PIN mở cửa hiện tại" autocomplete="off" required>
-                                </div>
-                                <button id="btnBleSend" class="btn btn-outline" type="submit">Bước 2: Gửi Wi-Fi tới thiết bị</button>
-                            </fieldset>
-                            <p id="bleStatus" class="card-desc" role="status" aria-live="polite">Cần Chrome/Edge (Web Bluetooth) trên HTTPS và đã bật Bluetooth.</p>
                         </form>
                     </article>
 
